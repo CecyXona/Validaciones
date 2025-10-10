@@ -1,0 +1,16 @@
+# Test configuration with intentional errors
+config:
+  name: "Test Config"
+  version: 1.0
+  settings:
+    - debug: true
+    - log_level: "info"
+    invalid_yaml_structure:
+      - item1
+      - item2
+      missing_quotes: this should be quoted
+    - another_item
+  features:
+    margin_calculation: enabled
+    reporting enabled  # Missing colon
+    export: ["csv", "xlsx"]
