@@ -32,6 +32,7 @@ from . import purchase_order
 from . import purchase_order_line
 from . import project_task_lost_reason
 from . import project_task
+from . import project_task_kpi_report
 from . import res_company
 from . import res_partner_age_range
 from . import res_partner

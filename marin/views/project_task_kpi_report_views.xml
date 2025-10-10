@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <!-- ROI Analysis Dashboard - List View -->
+    <record id="view_project_task_kpi_report_list" model="ir.ui.view">
+        <field name="name">project.task.kpi.report.list</field>
+        <field name="model">project.task.kpi.report</field>
+        <field name="arch" type="xml">
+            <list string="ROI Analysis Dashboard" create="false" edit="false" delete="false" open_form_view="1">
+                <!-- Basic task information -->
+                <field name="task_id" string="Task" widget="many2one" options="{'open_form_view': True}"/>
+                <field name="project_id" />
+                <field name="creation_date" optional="hide" />
+                <field name="implementation_date" />
+
+                <!-- Time savings -->
+                <field name="time_before_minutes" optional="hide" />
+                <field name="time_after_minutes" optional="hide" />
+                <field name="hours_saved_daily" widget="float_time" optional="show" sum="Total Daily Hours Saved" />
+                <field name="hours_saved_weekly" widget="float_time" optional="show" sum="Total Weekly Hours Saved" />
+                <field name="hours_saved_monthly" widget="float_time" optional="show" sum="Total Monthly Hours Saved" />
+
+                <!-- Financial data (managers) -->
+                <field name="avg_cost_per_hour" optional="hide" sum="Average Hourly Cost" />
+                <field name="daily_savings" optional="hide" />
+                <field name="weekly_savings" optional="hide" />
+                <field name="monthly_savings" optional="show" sum="Total Monthly Savings" />
+                <field name="roi_value" optional="show" sum="Total 12-Month ROI" />
+
+                <!-- Currency (hidden) -->
+                <field name="company_currency" column_invisible="1" />
+            </list>
+        </field>
+    </record>
+
+    <!-- ROI Analysis Dashboard - Pivot View -->
+    <record id="view_project_task_kpi_report_pivot" model="ir.ui.view">
+        <field name="name">project.task.kpi.report.pivot</field>
+        <field name="model">project.task.kpi.report</field>
+        <field name="arch" type="xml">
+            <pivot string="ROI Analysis by Project">
+                <field name="project_id" type="row" />
+                <field name="hours_saved_monthly" type="measure" />
+                <field name="monthly_savings" type="measure" />
+                <field name="roi_value" type="measure" />
+            </pivot>
+        </field>
+    </record>
+
+    <!-- ROI Analysis Dashboard - Graph View -->
+    <record id="view_project_task_kpi_report_graph" model="ir.ui.view">
+        <field name="name">project.task.kpi.report.graph</field>
+        <field name="model">project.task.kpi.report</field>
+        <field name="arch" type="xml">
+            <graph string="ROI Analysis" type="bar">
+                <field name="project_id" />
+                <field name="monthly_savings" type="measure" />
+            </graph>
+        </field>
+    </record>
+
+    <!-- ROI Analysis Dashboard - Search View -->
+    <record id="view_project_task_kpi_report_search" model="ir.ui.view">
+        <field name="name">project.task.kpi.report.search</field>
+        <field name="model">project.task.kpi.report</field>
+        <field name="arch" type="xml">
+            <search string="Search ROI Analysis">
+                <field name="task_id" string="Task" />
+                <field name="project_id" />
+                <field name="implementation_date" />
+
+                <!-- Filters -->
+                <filter name="filter_high_impact" string="High Impact" domain="[('monthly_savings', '&gt;', 10000)]" />
+                <filter name="filter_this_year" string="This Year" domain="[('implementation_date', '&gt;=', context_today().strftime('%Y-01-01'))]" />
+                <filter name="filter_last_6_months" string="Last 6 Months" domain="[('implementation_date', '&gt;=', (context_today() - relativedelta(months=6)).strftime('%Y-%m-%d'))]" />
+
+                <!-- Group By -->
+                <group expand="0" string="Group By">
+                    <filter name="group_project" string="Project" context="{'group_by': 'project_id'}" />
+                    <filter name="group_implementation_date" string="Implementation Date" context="{'group_by': 'implementation_date'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ROI Analysis Dashboard - Action -->
+    <record id="action_project_task_kpi_report" model="ir.actions.act_window">
+        <field name="name">ROI Dashboard</field>
+        <field name="res_model">project.task.kpi.report</field>
+        <field name="view_mode">list,pivot,graph</field>
+        <field name="search_view_id" ref="view_project_task_kpi_report_search" />
+        <field name="context">{
+            'search_default_filter_this_year': 1,
+            'search_default_group_project': 1,
+        }</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No ROI data available yet
+            </p>
+            <p>
+                Enable ROI tracking on your tasks to start measuring time and cost savings.
+                Go to any task, check "Track ROI Metrics" and complete the required fields.
+            </p>
+        </field>
+    </record>
+
+    <!-- Menu: Only accessible to Project Managers -->
+    <menuitem id="menu_project_task_roi_dashboard" name="ROI Dashboard" parent="project.menu_project_report" action="action_project_task_kpi_report" groups="project.group_project_manager" sequence="52" />
+</odoo>

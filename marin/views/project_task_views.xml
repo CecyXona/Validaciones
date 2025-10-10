@@ -68,16 +68,44 @@
                 <attribute name="options">{'no_create': True}</attribute>
             </xpath>
 
-            <!-- Page KPI -->
-            <xpath expr="//page[@name='extra_info']/group" position="inside">
-                <group string="KPI operation time" invisible="use_kpi_optime == False">
-                    <field name="use_kpi_optime" invisible="1" />
-                    <field name="kpi_optime_predev_min" />
-                    <field name="kpi_optime_postdev_min" />
-                    <field name="kpi_optime_frequency_type" />
-                    <field name="kpi_optime_frequency_interval" />
-                    <field name="kpi_employee_ids" widget="many2many_tags" options="{'no_create': True}"/>           
-                </group>
+            <!-- ROI Metrics Tab (hidden for subtasks) -->
+            <xpath expr="//notebook" position="inside">
+                <page name="roi_metrics" string="ROI Metrics" invisible="parent_id">
+                    <group>
+                        <group string="Control">
+                            <field name="use_kpi_optime" />
+                        </group>
+                    </group>
+                    <group invisible="not use_kpi_optime">
+                        <group>
+                            <group string="Implementation">
+                                <field name="kpi_date_end" />
+                            </group>
+                            <group string="Affected Employees">
+                                <field name="kpi_employee_ids" widget="many2many_tags" options="{'no_create': True}" nolabel="1"/>
+                            </group>
+                        </group>
+                        <group>
+                            <group string="Time Measurement">
+                                <field name="kpi_optime_predev_min" />
+                                <field name="kpi_optime_postdev_min" />
+                            </group>
+                            <group string="Frequency Configuration">
+                                <field name="kpi_optime_frequency_type" />
+                                <field name="kpi_optime_frequency_interval" />
+                            </group>
+                        </group>
+                        <group string="Calculated Time Savings (Read-Only)">
+                            <group>
+                                <field name="kpi_saving_hours_daily" widget="float_time" readonly="1" />
+                                <field name="kpi_saving_hours_weekly" widget="float_time" readonly="1" />
+                            </group>
+                            <group>
+                                <field name="kpi_saving_hours_monthly" widget="float_time" readonly="1" />
+                            </group>
+                        </group>
+                    </group>
+                </page>
             </xpath>
         </field>
     </record>
