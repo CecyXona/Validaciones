@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo noupdate="1">
+    <!-- Folders -->
+    <record id="documents_l10n_mx_edi_folder" model="documents.document" forcecreate="0">
+        <field name="name">EDI Documents</field>
+        <field name="type">folder</field>
+        <field name="access_internal">view</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_folder_received" model="documents.document" forcecreate="0">
+        <field name="name">Received</field>
+        <field name="type">folder</field>
+        <field name="folder_id" ref="documents_l10n_mx_edi_folder" />
+        <field name="access_internal">view</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_folder_issued" model="documents.document" forcecreate="0">
+        <field name="name">Issued</field>
+        <field name="type">folder</field>
+        <field name="folder_id" ref="documents_l10n_mx_edi_folder" />
+        <field name="access_internal">view</field>
+    </record>
+
+    <!-- Tags -->
+    <record id="documents_l10n_mx_edi_tag_ingreso" model="documents.tag">
+        <field name="name">Income</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_egreso" model="documents.tag">
+        <field name="name">Egress</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_traslado" model="documents.tag">
+        <field name="name">Transfer</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_reception" model="documents.tag">
+        <field name="name">Reception</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_nomina" model="documents.tag">
+        <field name="name">Payslip</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_pago" model="documents.tag">
+        <field name="name">Payment</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_retencion" model="documents.tag">
+        <field name="name">Retention</field>
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_year_minus_2" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime.now().year-2)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_year_minus_3" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime.now().year-3)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_year_minus_4" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime.now().year-4)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_year_minus_5" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime.now().year-5)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_year_minus_6" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime.now().year-6)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_01" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,1,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_02" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,2,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_03" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,3,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_04" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,4,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_05" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,5,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_06" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,6,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_07" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,7,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_08" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,8,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_09" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,9,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_10" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,10,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_11" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,11,1).month)" />
+    </record>
+
+    <record id="documents_l10n_mx_edi_tag_fiscal_month_12" model="documents.tag" forcecreate="0">
+        <field name="name" eval="str(datetime(datetime.now().year,12,1).month)" />
+    </record>
+</odoo>

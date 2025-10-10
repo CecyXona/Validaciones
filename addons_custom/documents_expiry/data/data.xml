@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo noupdate="0">
+    <record id="documents_internal_expiration_current" model="documents.tag" forcecreate="0">
+        <field name="name">Current</field>
+        <field name="sequence">2</field>
+    </record>
+
+    <record id="documents_internal_expiration_near_expire" model="documents.tag" forcecreate="0">
+        <field name="name">Near expire</field>
+        <field name="sequence">2</field>
+    </record>
+
+    <record id="documents_internal_expiration_expired" model="documents.tag" forcecreate="0">
+        <field name="name">Expired</field>
+        <field name="sequence">2</field>
+    </record>
+</odoo>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <menuitem
+        id="menu_syngenta_root"
+        name="Syngenta EDI"
+        web_icon="syngenta_edi,static/description/icon.png"
+        sequence="135"
+        groups="group_syngenta_edi"
+    />
+
+    <menuitem
+        id="menu_syngenta_sale"
+        name="Sale"
+        parent="menu_syngenta_root"
+        sequence="10"
+    />
+
+    <menuitem
+        id="menu_syngenta_commercial_agreement"
+        name="Commercial agreements"
+        parent="menu_syngenta_sale"
+        action="action_syngenta_commercial_agreement"
+        sequence="10"
+    />
+
+    <menuitem
+        id="menu_syngenta_sale_report"
+        name="Sale reports"
+        parent="menu_syngenta_sale"
+        action="action_syngenta_sale_report"
+        sequence="20"
+    />
+
+    <menuitem
+        id="menu_syngenta_sale_report_line"
+        name="Sale report lines"
+        parent="menu_syngenta_sale"
+        action="action_syngenta_sale_report_line"
+        sequence="30"
+    />
+
+    <menuitem
+        id="menu_syngenta_stock"
+        name="Inventory"
+        parent="menu_syngenta_root"
+        action="action_syngenta_stock_report_line"
+        sequence="20"
+    />
+
+    <menuitem
+        id="menu_syngenta_stock_report"
+        name="Inventory reports"
+        parent="menu_syngenta_stock"
+        action="action_syngenta_stock_report"
+        sequence="10"
+    />
+
+    <menuitem
+        id="menu_syngenta_stock_report_line"
+        name="Inventory report lines"
+        parent="menu_syngenta_stock"
+        action="action_syngenta_stock_report_line"
+        sequence="20"
+    />
+</odoo>

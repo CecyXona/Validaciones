@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo noupdate="1">
+    <record id="workflow_template_01" model="workflow.template">
+        <field name="name">Cash exchange simple</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_02" model="workflow.template">
+        <field name="name">Cash exchange simple + collection</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_03" model="workflow.template">
+        <field name="name">Cash exchange from multi company</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_04" model="workflow.template">
+        <field name="name">Cash exchange + collection from multi company</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_05" model="workflow.template">
+        <field name="name">Customer discount due to collection in FX</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_06" model="workflow.template">
+        <field name="name">Customer discount due to collection in FX multicompany</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_07" model="workflow.template">
+        <field name="name">Collection in kind</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_08" model="workflow.template">
+        <field name="name">Own cash to own bank</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+        <field name="from_bank_statement" eval="True" />
+    </record>
+
+    <record id="workflow_template_09" model="workflow.template">
+        <field name="name">Own cash to multi company bank</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_10" model="workflow.template">
+        <field name="name">Do un-deductible expense bill</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+        <field name="from_bank_statement" eval="True" />
+    </record>
+
+    <record id="workflow_template_11" model="workflow.template">
+        <field name="name">Do internal liquidity transfer</field>
+        <field name="company_id" ref="marin.company_lmmg" />
+        <field name="sequence" eval="10" />
+        <field name="from_bank_statement" eval="True" />
+    </record>
+
+    <record id="workflow_template_12" model="workflow.template">
+        <field name="name">Cash exchange simple</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_13" model="workflow.template">
+        <field name="name">Cash exchange simple + collection</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_14" model="workflow.template">
+        <field name="name">Cash exchange from multi company</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_15" model="workflow.template">
+        <field name="name">Cash exchange + collection from multi company</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_16" model="workflow.template">
+        <field name="name">Customer discount due to collection in FX</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_17" model="workflow.template">
+        <field name="name">Customer discount due to collection in FX multicompany</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_18" model="workflow.template">
+        <field name="name">Collection in kind</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_19" model="workflow.template">
+        <field name="name">Own cash to own bank</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_20" model="workflow.template">
+        <field name="name">Own cash to multi company bank</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+    </record>
+
+    <record id="workflow_template_21" model="workflow.template">
+        <field name="name">Do un-deductible expense bill</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+        <field name="from_bank_statement" eval="True" />
+    </record>
+
+    <record id="workflow_template_22" model="workflow.template">
+        <field name="name">Do internal liquidity transfer</field>
+        <field name="company_id" ref="marin.company_lmmr" />
+        <field name="sequence" eval="10" />
+        <field name="from_bank_statement" eval="True" />
+    </record>
+</odoo>

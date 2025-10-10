@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="command_pago" model="telegram.command">
+        <field name="name">/pago</field>
+    </record>
+    <record id="command_cancelarpago" model="telegram.command">
+        <field name="name">/cancelarpago</field>
+    </record>
+    <record id="command_entrada" model="telegram.command">
+        <field name="name">/entrada</field>
+    </record>
+    <record id="command_salida" model="telegram.command">
+        <field name="name">/salida</field>
+    </record>
+    <record id="command_comida" model="telegram.command">
+        <field name="name">/comida</field>
+    </record>
+    <record id="command_regresocomida" model="telegram.command">
+        <field name="name">/regresocomida</field>
+    </record>
+    <record id="command_estadocuenta" model="telegram.command">
+        <field name="name">/estadocuenta</field>
+    </record>
+</odoo>
