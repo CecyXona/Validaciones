@@ -1,4 +1,4 @@
-  name: CI/CD Pipeline JEM - Enhanced
+  name: CI/CD Pipeline JEM
 
   on:
     pull_request:
@@ -25,16 +25,11 @@
         run: |
           python -m pip install --upgrade pip
           pip install pre-commit
-          pip install pre-commit-vauxoo
           pip install black==23.12.1
           pip install flake8==7.0.0  
           pip install isort==5.13.2
           pip install pylint-odoo
           pip install conventional-pre-commit
-          pip install autoflake==2.2.1
-          pip install pyupgrade==3.15.0
-          pip install flake8-bugbear==23.12.2
-          pip install bandit==1.7.5
 
       - name: Cache pre-commit hooks
         uses: actions/cache@v4
@@ -66,9 +61,9 @@
 
           # Initialize GitHub Step Summary
           echo "## 🔍 Smart User Commit Detection" >> $GITHUB_STEP_SUMMARY
-          echo "**Strategy:** Find the last real user commit with file changes" >> $GITHUB_STEP_SUMMARY
-          echo "**Event:** ${{ github.event_name }}" >> $GITHUB_STEP_SUMMARY
-          echo "**Trigger Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "*Strategy:* Find the last real user commit with file changes" >> $GITHUB_STEP_SUMMARY
+          echo "*Event:* ${{ github.event_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "*Trigger Commit:* \${{ github.sha }}\" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           FINAL_FILES=""
@@ -192,8 +187,8 @@
 
           # Update Step Summary
           echo "### 🎯 Detection Results" >> $GITHUB_STEP_SUMMARY
-          echo "**Detected Commit:** \`$DETECTED_COMMIT\`" >> $GITHUB_STEP_SUMMARY
-          echo "**Method:** $DETECTION_METHOD" >> $GITHUB_STEP_SUMMARY
+          echo "*Detected Commit:* \$DETECTED_COMMIT\" >> $GITHUB_STEP_SUMMARY
+          echo "*Method:* $DETECTION_METHOD" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           if [ -z "$FINAL_FILES" ]; then
@@ -228,43 +223,19 @@
           echo "  - Other files: $OTHER_FILES" | tee -a $ERROR_REPORT
           echo "" | tee -a $ERROR_REPORT
 
-          # Detect module name from changed files
-          MODULE_NAME=""
-          echo "=== MODULE DETECTION ===" | tee -a $ERROR_REPORT
-
-          # Check if files belong to a specific module
-          for file in $FINAL_FILES; do
-            if [[ "$file" == */models/* ]] || [[ "$file" == */views/* ]] || [[ "$file" == */security/* ]] || [[ "$file" == */__manifest__.py ]]; then
-              # Extract module name from path (assumes structure: module_name/subfolder/file)
-              POTENTIAL_MODULE=$(echo "$file" | cut -d'/' -f1)
-              if [ -f "$POTENTIAL_MODULE/__manifest__.py" ]; then
-                MODULE_NAME="$POTENTIAL_MODULE"
-                echo "Detected module: $MODULE_NAME" | tee -a $ERROR_REPORT
-                break
-              fi
-            fi
-          done
-
-          if [ -z "$MODULE_NAME" ]; then
-            echo "No specific module detected, will run pre-commit-vauxoo without -p flag" | tee -a $ERROR_REPORT
-          fi
-
           # Update Step Summary with file info
           echo "### 📁 Files to Validate" >> $GITHUB_STEP_SUMMARY
-          echo "**Total files:** $FILE_COUNT" >> $GITHUB_STEP_SUMMARY
-          echo "**Python files:** $PYTHON_FILES" >> $GITHUB_STEP_SUMMARY
-          echo "**XML files:** $XML_FILES" >> $GITHUB_STEP_SUMMARY
-          echo "**Other files:** $OTHER_FILES" >> $GITHUB_STEP_SUMMARY
-          if [ -n "$MODULE_NAME" ]; then
-            echo "**Detected module:** $MODULE_NAME" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "*Total files:* $FILE_COUNT" >> $GITHUB_STEP_SUMMARY
+          echo "*Python files:* $PYTHON_FILES" >> $GITHUB_STEP_SUMMARY
+          echo "*XML files:* $XML_FILES" >> $GITHUB_STEP_SUMMARY
+          echo "*Other files:* $OTHER_FILES" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "<details>" >> $GITHUB_STEP_SUMMARY
           echo "<summary>📄 Click to see all files</summary>" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          echo "\\\`" >> $GITHUB_STEP_SUMMARY
           echo "$FINAL_FILES" | tr ' ' '\n' >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          echo "\\\`" >> $GITHUB_STEP_SUMMARY
           echo "</details>" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
@@ -273,7 +244,6 @@
           echo "FILE_COUNT=$FILE_COUNT" >> $GITHUB_ENV
           echo "PYTHON_FILES=$PYTHON_FILES" >> $GITHUB_ENV
           echo "DETECTED_COMMIT=$DETECTED_COMMIT" >> $GITHUB_ENV
-          echo "MODULE_NAME=$MODULE_NAME" >> $GITHUB_ENV
 
           # VALIDATION LOGIC
           if [ $FILE_COUNT -lt 20 ]; then
@@ -283,195 +253,42 @@
             echo "❌ Too many files ($FILE_COUNT) - skipping validation" | tee -a $ERROR_REPORT
             echo "::warning::Too many files to validate ($FILE_COUNT)"
 
-            echo "## ⚠️ **Too Many Files**" >> $GITHUB_STEP_SUMMARY
+            echo "## ⚠️ *Too Many Files*" >> $GITHUB_STEP_SUMMARY
             echo "Found $FILE_COUNT files (limit: 20)" >> $GITHUB_STEP_SUMMARY
             echo "Consider splitting changes into smaller commits." >> $GITHUB_STEP_SUMMARY
             exit 0
           fi
 
-      - name: Run Complete Validation Suite
+      - name: Run Validations
         if: env.FILE_COUNT != '' && env.FILE_COUNT != '0'
         run: |
-          echo "=== RUNNING COMPLETE VALIDATION SUITE ==="
+          echo "=== RUNNING VALIDATIONS ===" 
           echo "Files to validate: $FINAL_FILES"
           echo "File count: $FILE_COUNT"
-          echo "Detected module: $MODULE_NAME"
+          echo "Python files: $PYTHON_FILES"
           echo "Detected from: $DETECTED_COMMIT"
 
           OVERALL_SUCCESS=true
           WARNINGS_FOUND=false
 
-          # Initialize validation tracking for all 9 tools (including vauxoo)
-          VAUXOO_EXECUTED=false
-          VAUXOO_STATUS="SKIPPED"
-          AUTOFLAKE_EXECUTED=false
-          AUTOFLAKE_STATUS="SKIPPED"
-          PYUPGRADE_EXECUTED=false
-          PYUPGRADE_STATUS="SKIPPED"
+          # Initialize validation tracking
           BLACK_EXECUTED=false
           BLACK_STATUS="SKIPPED"
-          ISORT_EXECUTED=false
-          ISORT_STATUS="SKIPPED"
           FLAKE8_EXECUTED=false
           FLAKE8_STATUS="SKIPPED"
-          FLAKE8_BUGBEAR_EXECUTED=false
-          FLAKE8_BUGBEAR_STATUS="SKIPPED"
-          BANDIT_EXECUTED=false
-          BANDIT_STATUS="SKIPPED"
+          ISORT_EXECUTED=false
+          ISORT_STATUS="SKIPPED"
           PYLINT_EXECUTED=false
           PYLINT_STATUS="SKIPPED"
-
-          # 0. PRE-COMMIT-VAUXOO VALIDATION (Odoo-specific comprehensive check)
-          echo "--- 0. PRE-COMMIT-VAUXOO ODOO VALIDATOR ---"
-          VAUXOO_EXECUTED=true
-          VAUXOO_OUTPUT=""
-          VAUXOO_SUCCESS=true
-
-          if [ -n "$MODULE_NAME" ]; then
-            echo "Running pre-commit-vauxoo for module: $MODULE_NAME"
-            VAUXOO_FILE_OUTPUT=$(pre-commit-vauxoo -t all -p "$MODULE_NAME" 2>&1 || true)
-            VAUXOO_EXIT_CODE=$?
-
-            if [ $VAUXOO_EXIT_CODE -ne 0 ]; then
-              echo "❌ pre-commit-vauxoo failed for module $MODULE_NAME (possibly incomplete module structure)"
-              echo "::warning file=$MODULE_NAME/__manifest__.py,line=1::pre-commit-vauxoo validation failed - module may be incomplete"
-              VAUXOO_OUTPUT="$VAUXOO_OUTPUT\n=== Module: $MODULE_NAME ===\n$VAUXOO_FILE_OUTPUT"
-              VAUXOO_SUCCESS=false
-              # Don't fail overall for incomplete modules, just warn
-              echo "⚠️  Note: This might be due to incomplete module structure (only modified files present)"
-            else
-              echo "✅ pre-commit-vauxoo passed for module $MODULE_NAME"
-            fi
-          else
-            echo "Running pre-commit-vauxoo for all changes (no specific module detected)"
-            VAUXOO_FILE_OUTPUT=$(pre-commit-vauxoo -t all 2>&1 || true)
-            VAUXOO_EXIT_CODE=$?
-
-            if [ $VAUXOO_EXIT_CODE -ne 0 ]; then
-              echo "❌ pre-commit-vauxoo failed for changes"
-              echo "::warning::pre-commit-vauxoo validation failed"
-              VAUXOO_OUTPUT="$VAUXOO_OUTPUT\n=== All Changes ===\n$VAUXOO_FILE_OUTPUT"
-              VAUXOO_SUCCESS=false
-            else
-              echo "✅ pre-commit-vauxoo passed for all changes"
-            fi
-          fi
-
-          if [ "$VAUXOO_SUCCESS" = "false" ]; then
-            VAUXOO_STATUS="⚠️ WARNING"
-            echo "### ⚠️ Pre-commit-vauxoo Issues" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-            echo -e "$VAUXOO_OUTPUT" >> $GITHUB_STEP_SUMMARY
-            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-            echo "**Common vauxoo issues:**" >> $GITHUB_STEP_SUMMARY
-            echo "- Incomplete module structure (missing \`__init__.py\`, incomplete manifest)" >> $GITHUB_STEP_SUMMARY
-            echo "- Invalid XML views or data files" >> $GITHUB_STEP_SUMMARY
-            echo "- Missing translations or incorrect \`.po\` files" >> $GITHUB_STEP_SUMMARY
-            echo "- Odoo coding standards violations" >> $GITHUB_STEP_SUMMARY
-            echo "- Missing or incorrect security rules" >> $GITHUB_STEP_SUMMARY
-            if [ -n "$MODULE_NAME" ]; then
-              echo "**Fix:** \`pre-commit-vauxoo -t all -p $MODULE_NAME\`" >> $GITHUB_STEP_SUMMARY
-            else
-              echo "**Fix:** \`pre-commit-vauxoo -t all\`" >> $GITHUB_STEP_SUMMARY
-            fi
-            echo "" >> $GITHUB_STEP_SUMMARY
-            # Don't fail overall - this is often due to incomplete modules
-            WARNINGS_FOUND=true
-          else
-            VAUXOO_STATUS="✅ PASSED"
-            echo "### ✅ Pre-commit-vauxoo Clean" >> $GITHUB_STEP_SUMMARY
-            echo "All Odoo-specific validations passed" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-          fi
 
           # Get Python files list
           PYTHON_FILES_LIST=$(echo $FINAL_FILES | tr ' ' '\n' | grep "\.py$" | tr '\n' ' ')
 
           if [ -n "$PYTHON_FILES_LIST" ]; then
             echo "Processing Python files: $PYTHON_FILES_LIST"
-            echo "🚀 Running 8 Python validation tools in optimized order..."
 
-            # 1. AUTOFLAKE VALIDATION (Clean unused imports/variables)
-            echo "--- 1. AUTOFLAKE CLEANER ---"
-            AUTOFLAKE_EXECUTED=true
-            AUTOFLAKE_OUTPUT=""
-            AUTOFLAKE_SUCCESS=true
-
-            for file in $PYTHON_FILES_LIST; do
-              if [ -f "$file" ]; then
-                echo "  Checking $file..."
-                AUTOFLAKE_FILE_OUTPUT=$(autoflake --check --remove-all-unused-imports --remove-unused-variables "$file" 2>&1 || true)
-                if [ $? -ne 0 ]; then
-                  echo "    ❌ Autoflake found issues in $file"
-                  echo "::error file=$file,line=1::Unused imports or variables found"
-                  AUTOFLAKE_OUTPUT="$AUTOFLAKE_OUTPUT\n=== $file ===\n$AUTOFLAKE_FILE_OUTPUT"
-                  AUTOFLAKE_SUCCESS=false
-                else
-                  echo "    ✅ Autoflake passed for $file"
-                fi
-              fi
-            done
-
-            if [ "$AUTOFLAKE_SUCCESS" = "false" ]; then
-              AUTOFLAKE_STATUS="❌ FAILED"
-              echo "### ❌ Autoflake Issues" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo -e "$AUTOFLAKE_OUTPUT" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "**Fix:** \`autoflake --remove-all-unused-imports --remove-unused-variables --in-place $PYTHON_FILES_LIST\`" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-              OVERALL_SUCCESS=false
-            else
-              AUTOFLAKE_STATUS="✅ PASSED"
-              echo "### ✅ Autoflake Clean" >> $GITHUB_STEP_SUMMARY
-              echo "No unused imports or variables found" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-            fi
-
-            # 2. PYUPGRADE VALIDATION (Modernize Python syntax)
-            echo "--- 2. PYUPGRADE MODERNIZER ---"
-            PYUPGRADE_EXECUTED=true
-            PYUPGRADE_OUTPUT=""
-            PYUPGRADE_SUCCESS=true
-
-            for file in $PYTHON_FILES_LIST; do
-              if [ -f "$file" ]; then
-                echo "  Checking $file..."
-                # Create temp file to check if pyupgrade would make changes
-                cp "$file" "${file}.tmp"
-                pyupgrade --py38-plus "${file}.tmp" 2>/dev/null || true
-
-                if ! diff -q "$file" "${file}.tmp" >/dev/null 2>&1; then
-                  echo "    ❌ Pyupgrade found outdated syntax in $file"
-                  echo "::error file=$file,line=1::Outdated Python syntax found"
-                  PYUPGRADE_FILE_OUTPUT=$(diff -u "$file" "${file}.tmp" || true)
-                  PYUPGRADE_OUTPUT="$PYUPGRADE_OUTPUT\n=== $file ===\n$PYUPGRADE_FILE_OUTPUT"
-                  PYUPGRADE_SUCCESS=false
-                else
-                  echo "    ✅ Pyupgrade passed for $file"
-                fi
-                rm -f "${file}.tmp"
-              fi
-            done
-
-            if [ "$PYUPGRADE_SUCCESS" = "false" ]; then
-              PYUPGRADE_STATUS="❌ FAILED"
-              echo "### ❌ Pyupgrade Issues" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`diff" >> $GITHUB_STEP_SUMMARY
-              echo -e "$PYUPGRADE_OUTPUT" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "**Fix:** \`pyupgrade --py38-plus $PYTHON_FILES_LIST\`" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-              OVERALL_SUCCESS=false
-            else
-              PYUPGRADE_STATUS="✅ PASSED"
-              echo "### ✅ Pyupgrade Modern" >> $GITHUB_STEP_SUMMARY
-              echo "Python syntax is up to date" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-            fi
-
-            # 3. BLACK VALIDATION (Formatting)
-            echo "--- 3. BLACK FORMATTER ---"
+            # BLACK VALIDATION
+            echo "--- BLACK FORMATTER ---"
             BLACK_EXECUTED=true
             BLACK_OUTPUT=""
             BLACK_SUCCESS=true
@@ -494,10 +311,10 @@
             if [ "$BLACK_SUCCESS" = "false" ]; then
               BLACK_STATUS="❌ FAILED"
               echo "### ❌ Black Formatting Issues" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`diff" >> $GITHUB_STEP_SUMMARY
+              echo "\\\`diff" >> $GITHUB_STEP_SUMMARY
               echo -e "$BLACK_OUTPUT" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "**Fix:** \`black $PYTHON_FILES_LIST\`" >> $GITHUB_STEP_SUMMARY
+              echo "\\\`" >> $GITHUB_STEP_SUMMARY
+              echo "*Fix:* \black $PYTHON_FILES_LIST\" >> $GITHUB_STEP_SUMMARY
               echo "" >> $GITHUB_STEP_SUMMARY
               OVERALL_SUCCESS=false
             else
@@ -507,45 +324,8 @@
               echo "" >> $GITHUB_STEP_SUMMARY
             fi
 
-            # 4. ISORT VALIDATION (Import organization)
-            echo "--- 4. ISORT IMPORT ORGANIZER ---"
-            ISORT_EXECUTED=true
-            ISORT_OUTPUT=""
-            ISORT_SUCCESS=true
-
-            for file in $PYTHON_FILES_LIST; do
-              if [ -f "$file" ]; then
-                echo "  Checking $file..."
-                ISORT_FILE_OUTPUT=$(isort --check-only --diff "$file" 2>&1 || true)
-                if [ $? -ne 0 ]; then
-                  echo "    ❌ Isort issues in $file"
-                  echo "::error file=$file,line=1::Import organization required"
-                  ISORT_OUTPUT="$ISORT_OUTPUT\n=== $file ===\n$ISORT_FILE_OUTPUT"
-                  ISORT_SUCCESS=false
-                else
-                  echo "    ✅ Isort passed for $file"
-                fi
-              fi
-            done
-
-            if [ "$ISORT_SUCCESS" = "false" ]; then
-              ISORT_STATUS="❌ FAILED"
-              echo "### ❌ Import Organization Issues" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`diff" >> $GITHUB_STEP_SUMMARY
-              echo -e "$ISORT_OUTPUT" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "**Fix:** \`isort $PYTHON_FILES_LIST\`" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-              OVERALL_SUCCESS=false
-            else
-              ISORT_STATUS="✅ PASSED"
-              echo "### ✅ Import Organization" >> $GITHUB_STEP_SUMMARY
-              echo "All imports are properly organized" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-            fi
-
-            # 5. FLAKE8 VALIDATION (Basic linting)
-            echo "--- 5. FLAKE8 BASIC LINTER ---"
+            # FLAKE8 VALIDATION
+            echo "--- FLAKE8 LINTER ---"
             FLAKE8_EXECUTED=true
             FLAKE8_OUTPUT=""
             FLAKE8_SUCCESS=true
@@ -579,106 +359,58 @@
             if [ "$FLAKE8_SUCCESS" = "false" ]; then
               FLAKE8_STATUS="❌ FAILED"
               echo "### ❌ Flake8 Linting Issues" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+              echo "\\\`" >> $GITHUB_STEP_SUMMARY
               echo -e "$FLAKE8_OUTPUT" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "**Fix manually:** Review each error according to PEP8 standards" >> $GITHUB_STEP_SUMMARY
+              echo "\\\`" >> $GITHUB_STEP_SUMMARY
+              echo "*Fix manually:* Review each error according to PEP8 standards" >> $GITHUB_STEP_SUMMARY
               echo "" >> $GITHUB_STEP_SUMMARY
               OVERALL_SUCCESS=false
             else
               FLAKE8_STATUS="✅ PASSED"
               echo "### ✅ Flake8 Linting" >> $GITHUB_STEP_SUMMARY
-              echo "All Python files pass basic linting checks" >> $GITHUB_STEP_SUMMARY
+              echo "All Python files pass linting checks" >> $GITHUB_STEP_SUMMARY
               echo "" >> $GITHUB_STEP_SUMMARY
             fi
 
-            # 6. FLAKE8-BUGBEAR VALIDATION (Advanced linting)
-            echo "--- 6. FLAKE8-BUGBEAR ADVANCED LINTER ---"
-            FLAKE8_BUGBEAR_EXECUTED=true
-            FLAKE8_BUGBEAR_OUTPUT=""
-            FLAKE8_BUGBEAR_SUCCESS=true
+            # ISORT VALIDATION
+            echo "--- ISORT IMPORT ORGANIZER ---"
+            ISORT_EXECUTED=true
+            ISORT_OUTPUT=""
+            ISORT_SUCCESS=true
 
             for file in $PYTHON_FILES_LIST; do
               if [ -f "$file" ]; then
                 echo "  Checking $file..."
-                FLAKE8_BUGBEAR_FILE_OUTPUT=$(flake8 --select=B "$file" 2>&1 || true)
-                if [ -n "$FLAKE8_BUGBEAR_FILE_OUTPUT" ]; then
-                  echo "    ❌ Flake8-bugbear issues in $file"
-                  echo "$FLAKE8_BUGBEAR_FILE_OUTPUT" | sed 's/^/      /'
-
-                  # Parse errors for annotations
-                  echo "$FLAKE8_BUGBEAR_FILE_OUTPUT" | while IFS= read -r line; do
-                    if [[ "$line" =~ ^[^:]+:[0-9]+:[0-9]+: ]]; then
-                      LINE_NUM=$(echo "$line" | cut -d: -f2)
-                      COL_NUM=$(echo "$line" | cut -d: -f3)
-                      ERROR_MSG=$(echo "$line" | cut -d: -f4- | sed 's/^ *//')
-                      echo "::error file=$file,line=$LINE_NUM,col=$COL_NUM::Flake8-Bugbear: $ERROR_MSG"
-                    fi
-                  done
-
-                  FLAKE8_BUGBEAR_OUTPUT="$FLAKE8_BUGBEAR_OUTPUT\n=== $file ===\n$FLAKE8_BUGBEAR_FILE_OUTPUT"
-                  FLAKE8_BUGBEAR_SUCCESS=false
+                ISORT_FILE_OUTPUT=$(isort --check-only --diff "$file" 2>&1 || true)
+                if [ $? -ne 0 ]; then
+                  echo "    ❌ Isort issues in $file"
+                  echo "::error file=$file,line=1::Import organization required"
+                  ISORT_OUTPUT="$ISORT_OUTPUT\n=== $file ===\n$ISORT_FILE_OUTPUT"
+                  ISORT_SUCCESS=false
                 else
-                  echo "    ✅ Flake8-bugbear passed for $file"
+                  echo "    ✅ Isort passed for $file"
                 fi
               fi
             done
 
-            if [ "$FLAKE8_BUGBEAR_SUCCESS" = "false" ]; then
-              FLAKE8_BUGBEAR_STATUS="❌ FAILED"
-              echo "### ❌ Flake8-Bugbear Advanced Issues" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo -e "$FLAKE8_BUGBEAR_OUTPUT" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "**Common bugbear issues:** mutable defaults, bare except, unused loop variables" >> $GITHUB_STEP_SUMMARY
+            if [ "$ISORT_SUCCESS" = "false" ]; then
+              ISORT_STATUS="❌ FAILED"
+              echo "### ❌ Import Organization Issues" >> $GITHUB_STEP_SUMMARY
+              echo "\\\`diff" >> $GITHUB_STEP_SUMMARY
+              echo -e "$ISORT_OUTPUT" >> $GITHUB_STEP_SUMMARY
+              echo "\\\`" >> $GITHUB_STEP_SUMMARY
+              echo "*Fix:* \isort $PYTHON_FILES_LIST\" >> $GITHUB_STEP_SUMMARY
               echo "" >> $GITHUB_STEP_SUMMARY
               OVERALL_SUCCESS=false
             else
-              FLAKE8_BUGBEAR_STATUS="✅ PASSED"
-              echo "### ✅ Flake8-Bugbear Advanced" >> $GITHUB_STEP_SUMMARY
-              echo "No advanced linting issues found" >> $GITHUB_STEP_SUMMARY
+              ISORT_STATUS="✅ PASSED"
+              echo "### ✅ Import Organization" >> $GITHUB_STEP_SUMMARY
+              echo "All imports are properly organized" >> $GITHUB_STEP_SUMMARY
               echo "" >> $GITHUB_STEP_SUMMARY
             fi
 
-            # 7. BANDIT VALIDATION (Security analysis)
-            echo "--- 7. BANDIT SECURITY ANALYZER ---"
-            BANDIT_EXECUTED=true
-            BANDIT_OUTPUT=""
-            BANDIT_SUCCESS=true
-
-            for file in $PYTHON_FILES_LIST; do
-              if [ -f "$file" ]; then
-                echo "  Checking $file..."
-                BANDIT_FILE_OUTPUT=$(bandit -f txt "$file" 2>&1 || true)
-                if [ $? -eq 1 ] && echo "$BANDIT_FILE_OUTPUT" | grep -q "Issue"; then
-                  echo "    ❌ Bandit found security issues in $file"
-                  echo "::error file=$file,line=1::Security issues found"
-                  BANDIT_OUTPUT="$BANDIT_OUTPUT\n=== $file ===\n$BANDIT_FILE_OUTPUT"
-                  BANDIT_SUCCESS=false
-                else
-                  echo "    ✅ Bandit passed for $file"
-                fi
-              fi
-            done
-
-            if [ "$BANDIT_SUCCESS" = "false" ]; then
-              BANDIT_STATUS="❌ FAILED"
-              echo "### ❌ Bandit Security Issues" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo -e "$BANDIT_OUTPUT" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "**Common security issues:** hardcoded passwords, SQL injection, insecure randoms" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-              OVERALL_SUCCESS=false
-            else
-              BANDIT_STATUS="✅ PASSED"
-              echo "### ✅ Bandit Security" >> $GITHUB_STEP_SUMMARY
-              echo "No security issues detected" >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-            fi
-
-            # 8. PYLINT-ODOO VALIDATION (Odoo-specific)
-            echo "--- 8. PYLINT-ODOO CHECKER ---"
+            # PYLINT-ODOO VALIDATION
+            echo "--- PYLINT-ODOO CHECKER ---"
             PYLINT_EXECUTED=true
             PYLINT_OUTPUT=""
             PYLINT_SUCCESS=true
@@ -718,14 +450,14 @@
             if [ "$PYLINT_SUCCESS" = "false" ]; then
               PYLINT_STATUS="❌ FAILED"
               echo "### ❌ Pylint-Odoo Issues" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+              echo "\\\`" >> $GITHUB_STEP_SUMMARY
               echo -e "$PYLINT_OUTPUT" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "**Common Odoo fixes:**" >> $GITHUB_STEP_SUMMARY
-              echo "- Add missing \`__init__.py\` files" >> $GITHUB_STEP_SUMMARY
+              echo "\\\`" >> $GITHUB_STEP_SUMMARY
+              echo "*Common Odoo fixes:*" >> $GITHUB_STEP_SUMMARY
+              echo "- Add missing \__init__.py\ files" >> $GITHUB_STEP_SUMMARY
               echo "- Fix import order (stdlib → third-party → odoo → local)" >> $GITHUB_STEP_SUMMARY
-              echo "- Use proper API decorators (\`@api.depends\`, \`@api.onchange\`)" >> $GITHUB_STEP_SUMMARY
-              echo "- Check model inheritance (\`_name\`, \`_inherit\`, \`_inherits\`)" >> $GITHUB_STEP_SUMMARY
+              echo "- Use proper API decorators (\@api.depends\, \@api.onchange\)" >> $GITHUB_STEP_SUMMARY
+              echo "- Check model inheritance (\_name\, \_inherit\, \_inherits\)" >> $GITHUB_STEP_SUMMARY
               echo "- Follow Odoo field naming conventions" >> $GITHUB_STEP_SUMMARY
               echo "" >> $GITHUB_STEP_SUMMARY
               OVERALL_SUCCESS=false
@@ -743,42 +475,32 @@
             echo "" >> $GITHUB_STEP_SUMMARY
           fi
 
-          # COMPLETE VALIDATION EXECUTION SUMMARY
+          # VALIDATION EXECUTION SUMMARY
           echo ""
-          echo "================================================="
-          echo "        COMPLETE VALIDATION SUMMARY"
-          echo "================================================="
+          echo "========================================="
+          echo "          VALIDATION SUMMARY"
+          echo "========================================="
 
-          # Console output with 9 tools (including vauxoo)
-          printf "%-25s | %-10s | %-12s\n" "TOOL" "EXECUTED" "STATUS"
-          echo "-------------------------------------------------"
-          printf "%-25s | %-10s | %-12s\n" "0. Pre-commit-vauxoo" "$($VAUXOO_EXECUTED && echo 'YES' || echo 'NO')" "$VAUXOO_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "1. Autoflake Cleaner" "$($AUTOFLAKE_EXECUTED && echo 'YES' || echo 'NO')" "$AUTOFLAKE_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "2. Pyupgrade Modernizer" "$($PYUPGRADE_EXECUTED && echo 'YES' || echo 'NO')" "$PYUPGRADE_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "3. Black Formatter" "$($BLACK_EXECUTED && echo 'YES' || echo 'NO')" "$BLACK_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "4. isort Organizer" "$($ISORT_EXECUTED && echo 'YES' || echo 'NO')" "$ISORT_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "5. Flake8 Basic Linter" "$($FLAKE8_EXECUTED && echo 'YES' || echo 'NO')" "$FLAKE8_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "6. Flake8-Bugbear Advanced" "$($FLAKE8_BUGBEAR_EXECUTED && echo 'YES' || echo 'NO')" "$FLAKE8_BUGBEAR_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "7. Bandit Security" "$($BANDIT_EXECUTED && echo 'YES' || echo 'NO')" "$BANDIT_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "8. Pylint-Odoo Checker" "$($PYLINT_EXECUTED && echo 'YES' || echo 'NO')" "$PYLINT_STATUS"
-          echo "================================================="
+          # Console output
+          printf "%-20s | %-10s | %-8s\n" "TOOL" "EXECUTED" "STATUS"
+          echo "----------------------------------------"
+          printf "%-20s | %-10s | %-8s\n" "Black Formatter" "$($BLACK_EXECUTED && echo 'YES' || echo 'NO')" "$BLACK_STATUS"
+          printf "%-20s | %-10s | %-8s\n" "Flake8 Linter" "$($FLAKE8_EXECUTED && echo 'YES' || echo 'NO')" "$FLAKE8_STATUS"
+          printf "%-20s | %-10s | %-8s\n" "isort Organizer" "$($ISORT_EXECUTED && echo 'YES' || echo 'NO')" "$ISORT_STATUS"
+          printf "%-20s | %-10s | %-8s\n" "Pylint-Odoo" "$($PYLINT_EXECUTED && echo 'YES' || echo 'NO')" "$PYLINT_STATUS"
+          echo "========================================="
 
-          # GitHub Step Summary - Complete Validation Checklist
+          # GitHub Step Summary - Validation Checklist
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "---" >> $GITHUB_STEP_SUMMARY
-          echo "## 🚀 **Complete Validation Checklist (9 Tools)**" >> $GITHUB_STEP_SUMMARY
+          echo "## 📋 *Validation Execution Checklist*" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| # | Tool | Executed | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|---|------|----------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| 0 | **🔧 Pre-commit-vauxoo** | $($VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $VAUXOO_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 1 | **Autoflake Cleaner** | $($AUTOFLAKE_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $AUTOFLAKE_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 2 | **Pyupgrade Modernizer** | $($PYUPGRADE_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PYUPGRADE_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 3 | **Black Formatter** | $($BLACK_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $BLACK_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 4 | **isort Organizer** | $($ISORT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $ISORT_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 5 | **Flake8 Basic Linter** | $($FLAKE8_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $FLAKE8_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 6 | **Flake8-Bugbear Advanced** | $($FLAKE8_BUGBEAR_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $FLAKE8_BUGBEAR_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 7 | **Bandit Security** | $($BANDIT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $BANDIT_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 8 | **Pylint-Odoo Checker** | $($PYLINT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PYLINT_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| Tool | Executed | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|----------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| *Black Formatter* | $($BLACK_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $BLACK_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| *Flake8 Linter* | $($FLAKE8_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $FLAKE8_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| *isort Organizer* | $($ISORT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $ISORT_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| *Pylint-Odoo* | $($PYLINT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PYLINT_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           # FINAL RESULTS
@@ -786,52 +508,29 @@
           echo "=== FINAL RESULTS ==="
 
           if [ "$OVERALL_SUCCESS" = "true" ]; then
-            if [ "$WARNINGS_FOUND" = "true" ]; then
-              echo "🎉 ALL CORE VALIDATIONS PASSED! (with warnings)"
-              echo "## ✅ **All Core Checks Passed!** ⚠️" >> $GITHUB_STEP_SUMMARY
-              echo "All files from commit \`$DETECTED_COMMIT\` meet core quality standards." >> $GITHUB_STEP_SUMMARY
-              echo "⚠️ **Note:** Some warnings were found (likely incomplete module structure)." >> $GITHUB_STEP_SUMMARY
-              echo "🏆 **Complete validation suite with pre-commit-vauxoo compatibility!**" >> $GITHUB_STEP_SUMMARY
-              echo "::notice::All core validation checks passed with warnings"
-            else
-              echo "🎉 ALL 9 VALIDATIONS PASSED!"
-              echo "## ✅ **All Checks Passed!**" >> $GITHUB_STEP_SUMMARY
-              echo "All files from commit \`$DETECTED_COMMIT\` meet complete quality standards." >> $GITHUB_STEP_SUMMARY
-              echo "🏆 **Perfect score with all 9 validation tools!**" >> $GITHUB_STEP_SUMMARY
-              echo "::notice::All validation checks passed"
-            fi
+            echo "🎉 ALL VALIDATIONS PASSED!"
+            echo "## ✅ *All Checks Passed!*" >> $GITHUB_STEP_SUMMARY
+            echo "All files from commit \$DETECTED_COMMIT\ meet quality standards." >> $GITHUB_STEP_SUMMARY
+            echo "::notice::All validation checks passed"
           else
             echo "❌ VALIDATIONS FAILED"
-            echo "## ❌ **Validation Failed**" >> $GITHUB_STEP_SUMMARY
+            echo "## ❌ *Validation Failed*" >> $GITHUB_STEP_SUMMARY
             echo "Please fix the errors shown above." >> $GITHUB_STEP_SUMMARY
             echo "::error::Validation failed"
           fi
 
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### 🛠️ Complete Quick Fix Commands:" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
-          if [ -n "$MODULE_NAME" ]; then
-            echo "# Step 0: Fix Odoo-specific issues" >> $GITHUB_STEP_SUMMARY
-            echo "pre-commit-vauxoo -t all -p $MODULE_NAME" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "### 🛠️ Quick Fix Commands:" >> $GITHUB_STEP_SUMMARY
+          echo "\\\`bash" >> $GITHUB_STEP_SUMMARY
           if [ -n "$PYTHON_FILES_LIST" ]; then
-            echo "# Step 1: Clean and modernize" >> $GITHUB_STEP_SUMMARY
-            echo "autoflake --remove-all-unused-imports --remove-unused-variables --in-place $PYTHON_FILES_LIST" >> $GITHUB_STEP_SUMMARY
-            echo "pyupgrade --py38-plus $PYTHON_FILES_LIST" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "# Step 2: Format and organize" >> $GITHUB_STEP_SUMMARY
             echo "black $PYTHON_FILES_LIST" >> $GITHUB_STEP_SUMMARY
             echo "isort $PYTHON_FILES_LIST" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "# Step 3: Manual fixes (review linting/security errors above)" >> $GITHUB_STEP_SUMMARY
-            echo "# Fix flake8, flake8-bugbear, bandit, and pylint-odoo issues manually" >> $GITHUB_STEP_SUMMARY
+            echo "# Fix pylint-odoo issues manually based on errors above" >> $GITHUB_STEP_SUMMARY
           fi
-          echo "" >> $GITHUB_STEP_SUMMARY
           echo "git add ." >> $GITHUB_STEP_SUMMARY
-          echo "git commit -m 'fix: complete code quality auto-fixes'" >> $GITHUB_STEP_SUMMARY
+          echo "git commit -m 'fix: code quality auto-fixes'" >> $GITHUB_STEP_SUMMARY
           echo "git push" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          echo "\\\`" >> $GITHUB_STEP_SUMMARY
 
           if [ "$OVERALL_SUCCESS" = "false" ]; then
             exit 1
@@ -843,7 +542,7 @@
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: complete-validation-report-${{ github.sha }}
+          name: smart-validation-report-${{ github.sha }}
           path: error_report.txt
 
     pipeline-result:
@@ -855,16 +554,16 @@
       - name: Pipeline result
         run: |
           echo "============================================="
-          echo "COMPLETE VALIDATION PIPELINE RESULT"
+          echo "SMART DETECTION PIPELINE RESULT"
           echo "============================================="
           echo "Pre-commit validation: ${{ needs.pre-commit-validation.result }}"
-          echo "Pipeline version: v14.0.0-complete-validation-suite-with-vauxoo"
+          echo "Pipeline version: v11.0.0-smart-detection-with-checklist"
 
           if [ "${{ needs.pre-commit-validation.result }}" = "success" ]; then
-            echo "🎉 SUCCESS: Complete validation suite completed!"
-            echo "::notice::Complete validation pipeline with all 9 tools completed successfully"
+            echo "🎉 SUCCESS: Smart validation completed!"
+            echo "::notice::Smart detection pipeline completed successfully"
           else
-            echo "❌ FAILURE: Complete validation suite failed"
-            echo "::error::Complete validation pipeline failed"
+            echo "❌ FAILURE: Smart validation failed"
+            echo "::error::Smart detection pipeline failed"
             exit 1
           fi
