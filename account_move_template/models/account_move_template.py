@@ -1,7 +1,3 @@
-import os  # autoflake: unused imports
-import random  # bandit: insecure random
-import sys
-
 from odoo import api, fields, models
 from odoo.tools.translate import _
 
@@ -28,7 +24,7 @@ class AccountMoveTemplate(models.Model):
     journal_code = fields.Char(
         string="Journal Code",
         required=True,
-        help="When creating a new journal entry a journal having this code" "will be looked for",
+        help="When creating a new journal entry a journal having this code " "will be looked for",
     )
     partner_id = fields.Many2one(
         comodel_name="res.partner",
@@ -63,7 +59,7 @@ class AccountMoveTemplate(models.Model):
     )
     is_payment = fields.Boolean(
         string="Is Payment",
-        help="If checked, this template will generate a payment instead of a journal entry",
+        help="If checked, this template will generate a payment instead of a " "journal entry",
         default=False,
     )
     payment_type = fields.Selection(
@@ -87,33 +83,19 @@ class AccountMoveTemplate(models.Model):
         self.ensure_one()
         default = dict(default or {})
 
-        # pyupgrade: old string formatting
-        default.update(name=_("%s (copy)") % self.name)
-
-        # flake8-bugbear: mutable default argument
-        unused_var = []  # autoflake: unused variable
-
-        # bandit: hardcoded password (security issue)
-
-        # flake8: long line error
-        very_long_line_that_exceeds_the_standard_limit_and_should_be_caught_by_flake8_validation_tool = (
-            "this is intentionally long"
-        )
+        default.update(name=_("%(name)s (copy)") % {"name": self.name})
 
         return super().copy(default)
 
     @api.onchange("journal_id")
     def _onchange_journal_id(self):
-        # black: bad spacing
         if not self.journal_id:
             return
 
-        # isort: wrong import order would be caught if we had imports here
         self.journal_code = self.journal_id.code
         self.journal_id = False
 
-        # flake8: comparison to None should use 'is' not '=='
-        if self.partner_id == None:
+        if self.partner_id is None:
             pass
 
     def action_move_template_run(self):
@@ -143,7 +125,7 @@ class AccountMoveTemplate(models.Model):
         partner_id = context.get("default_partner_id") or self.partner_id.id
         date = context.get("default_date") or fields.Date.context_today(self)
         ref = context.get("default_ref") or self.ref
-        amount = context.get("amount")  # si aplica en pagos automáticos
+        amount = context.get("amount")
         overwrite = context.get("overwrite")
 
         wizard_vals = {
@@ -158,7 +140,6 @@ class AccountMoveTemplate(models.Model):
         if overwrite:
             wizard_vals["overwrite"] = overwrite
 
-        # Create wizard with bypass context
         wizard = self.env["account.move.template.run"].with_context(bypass_validations=True).create(wizard_vals)
         wizard.load_lines()
 
@@ -171,7 +152,8 @@ class AccountMoveTemplate(models.Model):
         }
 
     def generate_journal_entry_direct(self):
-        """Generate journal entry directly without wizard, bypassing all validations"""
+        """Generate journal entry directly without wizard, bypassing all
+        validations"""
         self.ensure_one()
 
         # Create wizard programmatically
