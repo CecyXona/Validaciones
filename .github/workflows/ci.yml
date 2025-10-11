@@ -906,8 +906,9 @@
                     echo "     🔧 Autofix checks: FAILED"
                     OVERALL_AUTOFIX_SUCCESS=false
                   else
-                    MODULE_AUTOFIX_STATUS="⚠️ UNKNOWN"
-                    echo "     🔧 Autofix checks: UNKNOWN"
+                    MODULE_AUTOFIX_STATUS="❌ FAILED"
+                    echo "     🔧 Autofix checks: UNKNOWN/FAILED (treating as failed)"
+                    OVERALL_AUTOFIX_SUCCESS=false
                   fi
 
                   # Check Mandatory checks
@@ -919,8 +920,9 @@
                     echo "     ⚠️ Mandatory checks: FAILED"
                     OVERALL_MANDATORY_SUCCESS=false
                   else
-                    MODULE_MANDATORY_STATUS="⚠️ UNKNOWN"
-                    echo "     ⚠️ Mandatory checks: UNKNOWN"
+                    MODULE_MANDATORY_STATUS="❌ FAILED"
+                    echo "     ⚠️ Mandatory checks: UNKNOWN/FAILED (treating as failed)"
+                    OVERALL_MANDATORY_SUCCESS=false
                   fi
 
                   # Check Optional checks
@@ -932,32 +934,33 @@
                     echo "     📋 Optional checks: FAILED"
                     OVERALL_OPTIONAL_SUCCESS=false
                   else
-                    MODULE_OPTIONAL_STATUS="⚠️ UNKNOWN"
-                    echo "     📋 Optional checks: UNKNOWN"
+                    MODULE_OPTIONAL_STATUS="❌ FAILED"
+                    echo "     📋 Optional checks: UNKNOWN/FAILED (treating as failed)"
+                    OVERALL_OPTIONAL_SUCCESS=false
                   fi
 
                 else
                   echo "⚠️ Could not find 'Tests summary' section in output for $module"
                   echo "Looking for alternative patterns..."
 
-                  # Try alternative parsing patterns
+                  # Try alternative parsing patterns - default to FAILED if not found
                   if echo "$MODULE_OUTPUT" | grep -q "Autofix.*Passed\|autofix.*passed"; then
                     MODULE_AUTOFIX_STATUS="✅ PASSED"
-                  elif echo "$MODULE_OUTPUT" | grep -q "Autofix.*Failed\|autofix.*failed"; then
+                  else
                     MODULE_AUTOFIX_STATUS="❌ FAILED"
                     OVERALL_AUTOFIX_SUCCESS=false
                   fi
 
                   if echo "$MODULE_OUTPUT" | grep -q "Mandatory.*Passed\|mandatory.*passed"; then
                     MODULE_MANDATORY_STATUS="✅ PASSED"
-                  elif echo "$MODULE_OUTPUT" | grep -q "Mandatory.*Failed\|mandatory.*failed"; then
+                  else
                     MODULE_MANDATORY_STATUS="❌ FAILED"
                     OVERALL_MANDATORY_SUCCESS=false
                   fi
 
                   if echo "$MODULE_OUTPUT" | grep -q "Optional.*Passed\|optional.*passed"; then
                     MODULE_OPTIONAL_STATUS="✅ PASSED"
-                  elif echo "$MODULE_OUTPUT" | grep -q "Optional.*Failed\|optional.*failed"; then
+                  else
                     MODULE_OPTIONAL_STATUS="❌ FAILED"
                     OVERALL_OPTIONAL_SUCCESS=false
                   fi
@@ -1045,14 +1048,24 @@
               OPTIONAL_CHECKS_STATUS="❌ FAILED"
             fi
 
-            # Set overall pre-commit-vauxoo status
-            if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "true" ]; then
+            # Set overall pre-commit-vauxoo status based on ALL sub-validations
+            # Pre-commit-vauxoo only passes if ALL 3 categories pass
+            if [ "$OVERALL_AUTOFIX_SUCCESS" = "true" ] && [ "$OVERALL_MANDATORY_SUCCESS" = "true" ] && [ "$OVERALL_OPTIONAL_SUCCESS" = "true" ]; then
               PRECOMMIT_VAUXOO_STATUS="✅ PASSED"
+              PRECOMMIT_VAUXOO_SUCCESS=true
               echo "🎉 ALL PRE-COMMIT-VAUXOO VALIDATIONS PASSED!"
+              echo "   ✅ Autofix checks: PASSED"
+              echo "   ✅ Mandatory checks: PASSED" 
+              echo "   ✅ Optional checks: PASSED"
               echo "   All Odoo modules meet Vauxoo quality standards."
             else
               PRECOMMIT_VAUXOO_STATUS="❌ FAILED"
+              PRECOMMIT_VAUXOO_SUCCESS=false
               echo "❌ PRE-COMMIT-VAUXOO VALIDATIONS FAILED"
+              echo "   Sub-validation results:"
+              echo "   $([ "$OVERALL_AUTOFIX_SUCCESS" = "true" ] && echo "✅" || echo "❌") Autofix checks: $([ "$OVERALL_AUTOFIX_SUCCESS" = "true" ] && echo "PASSED" || echo "FAILED")"
+              echo "   $([ "$OVERALL_MANDATORY_SUCCESS" = "true" ] && echo "✅" || echo "❌") Mandatory checks: $([ "$OVERALL_MANDATORY_SUCCESS" = "true" ] && echo "PASSED" || echo "FAILED")"
+              echo "   $([ "$OVERALL_OPTIONAL_SUCCESS" = "true" ] && echo "✅" || echo "❌") Optional checks: $([ "$OVERALL_OPTIONAL_SUCCESS" = "true" ] && echo "PASSED" || echo "FAILED")"
               echo "   Some Odoo modules have quality issues."
               echo "🔄 Continuing to show complete validation summary..."
             fi
