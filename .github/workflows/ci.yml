@@ -276,7 +276,7 @@
           OVERALL_SUCCESS=true
           WARNINGS_FOUND=false
 
-          # Initialize validation tracking for all 8 tools
+          # Initialize validation tracking for all 9 tools (including pre-commit-vauxoo)
           AUTOFLAKE_EXECUTED=false
           AUTOFLAKE_STATUS="SKIPPED"
           PYUPGRADE_EXECUTED=false
@@ -293,6 +293,8 @@
           BANDIT_STATUS="SKIPPED"
           PYLINT_EXECUTED=false
           PYLINT_STATUS="SKIPPED"
+          PRECOMMIT_VAUXOO_EXECUTED=false
+          PRECOMMIT_VAUXOO_STATUS="PENDING"
 
           # Get Python files list
           PYTHON_FILES_LIST=$(echo $FINAL_FILES | tr ' ' '\n' | grep "\.py$" | tr '\n' ' ')
@@ -653,13 +655,33 @@
             echo "" >> $GITHUB_STEP_SUMMARY
           fi
 
+          # Store validation status for pre-commit-vauxoo step
+          echo "AUTOFLAKE_EXECUTED=$AUTOFLAKE_EXECUTED" >> $GITHUB_ENV
+          echo "AUTOFLAKE_STATUS=$AUTOFLAKE_STATUS" >> $GITHUB_ENV
+          echo "PYUPGRADE_EXECUTED=$PYUPGRADE_EXECUTED" >> $GITHUB_ENV
+          echo "PYUPGRADE_STATUS=$PYUPGRADE_STATUS" >> $GITHUB_ENV
+          echo "BLACK_EXECUTED=$BLACK_EXECUTED" >> $GITHUB_ENV
+          echo "BLACK_STATUS=$BLACK_STATUS" >> $GITHUB_ENV
+          echo "ISORT_EXECUTED=$ISORT_EXECUTED" >> $GITHUB_ENV
+          echo "ISORT_STATUS=$ISORT_STATUS" >> $GITHUB_ENV
+          echo "FLAKE8_EXECUTED=$FLAKE8_EXECUTED" >> $GITHUB_ENV
+          echo "FLAKE8_STATUS=$FLAKE8_STATUS" >> $GITHUB_ENV
+          echo "FLAKE8_BUGBEAR_EXECUTED=$FLAKE8_BUGBEAR_EXECUTED" >> $GITHUB_ENV
+          echo "FLAKE8_BUGBEAR_STATUS=$FLAKE8_BUGBEAR_STATUS" >> $GITHUB_ENV
+          echo "BANDIT_EXECUTED=$BANDIT_EXECUTED" >> $GITHUB_ENV
+          echo "BANDIT_STATUS=$BANDIT_STATUS" >> $GITHUB_ENV
+          echo "PYLINT_EXECUTED=$PYLINT_EXECUTED" >> $GITHUB_ENV
+          echo "PYLINT_STATUS=$PYLINT_STATUS" >> $GITHUB_ENV
+          echo "PRECOMMIT_VAUXOO_EXECUTED=$PRECOMMIT_VAUXOO_EXECUTED" >> $GITHUB_ENV
+          echo "PRECOMMIT_VAUXOO_STATUS=$PRECOMMIT_VAUXOO_STATUS" >> $GITHUB_ENV
+
           # ENHANCED VALIDATION EXECUTION SUMMARY
           echo ""
           echo "================================================="
           echo "        ENHANCED VALIDATION SUMMARY"
           echo "================================================="
 
-          # Console output with 8 tools
+          # Console output with 9 tools (including pre-commit-vauxoo)
           printf "%-25s | %-10s | %-12s\n" "TOOL" "EXECUTED" "STATUS"
           echo "-------------------------------------------------"
           printf "%-25s | %-10s | %-12s\n" "1. Autoflake Cleaner" "$($AUTOFLAKE_EXECUTED && echo 'YES' || echo 'NO')" "$AUTOFLAKE_STATUS"
@@ -670,6 +692,7 @@
           printf "%-25s | %-10s | %-12s\n" "6. Flake8-Bugbear Advanced" "$($FLAKE8_BUGBEAR_EXECUTED && echo 'YES' || echo 'NO')" "$FLAKE8_BUGBEAR_STATUS"
           printf "%-25s | %-10s | %-12s\n" "7. Bandit Security" "$($BANDIT_EXECUTED && echo 'YES' || echo 'NO')" "$BANDIT_STATUS"
           printf "%-25s | %-10s | %-12s\n" "8. Pylint-Odoo Checker" "$($PYLINT_EXECUTED && echo 'YES' || echo 'NO')" "$PYLINT_STATUS"
+          printf "%-25s | %-10s | %-12s\n" "9. Pre-commit-vauxoo" "PENDING" "$PRECOMMIT_VAUXOO_STATUS"
           echo "================================================="
 
           # GitHub Step Summary - Enhanced Validation Checklist
@@ -687,23 +710,24 @@
           echo "| 6 | **Flake8-Bugbear Advanced** | $($FLAKE8_BUGBEAR_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $FLAKE8_BUGBEAR_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "| 7 | **Bandit Security** | $($BANDIT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $BANDIT_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "| 8 | **Pylint-Odoo Checker** | $($PYLINT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PYLINT_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9 | **Pre-commit-vauxoo** | ⏳ PENDING | $PRECOMMIT_VAUXOO_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
-          # FINAL RESULTS
+          # FINAL RESULTS (updated to mention 9 tools)
           echo ""
-          echo "=== FINAL RESULTS ==="
+          echo "=== PYTHON VALIDATION RESULTS ==="
 
           if [ "$OVERALL_SUCCESS" = "true" ]; then
-            echo "🎉 ALL 8 ENHANCED VALIDATIONS PASSED!"
-            echo "## ✅ **All Enhanced Checks Passed!**" >> $GITHUB_STEP_SUMMARY
-            echo "All files from commit \`$DETECTED_COMMIT\` meet enhanced quality standards." >> $GITHUB_STEP_SUMMARY
-            echo "🏆 **100% coverage with pre-commit-vauxoo compatibility!**" >> $GITHUB_STEP_SUMMARY
-            echo "::notice::All enhanced validation checks passed"
+            echo "🎉 ALL 8 PYTHON VALIDATIONS PASSED!"
+            echo "## ✅ **Python Validation Passed!**" >> $GITHUB_STEP_SUMMARY
+            echo "All files from commit \`$DETECTED_COMMIT\` meet Python quality standards." >> $GITHUB_STEP_SUMMARY
+            echo "🔄 **Next: Pre-commit-vauxoo validation...**" >> $GITHUB_STEP_SUMMARY
+            echo "::notice::All Python validation checks passed"
           else
-            echo "❌ ENHANCED VALIDATIONS FAILED"
-            echo "## ❌ **Enhanced Validation Failed**" >> $GITHUB_STEP_SUMMARY
-            echo "Please fix the errors shown above." >> $GITHUB_STEP_SUMMARY
-            echo "::error::Enhanced validation failed"
+            echo "❌ PYTHON VALIDATIONS FAILED"
+            echo "## ❌ **Python Validation Failed**" >> $GITHUB_STEP_SUMMARY
+            echo "Please fix the Python errors shown above before pre-commit-vauxoo validation." >> $GITHUB_STEP_SUMMARY
+            echo "::error::Python validation failed"
           fi
 
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -743,7 +767,8 @@
           echo "File count: $FILE_COUNT"
           echo "Detected from: $DETECTED_COMMIT"
 
-          # Initialize validation tracking
+          # Update pre-commit-vauxoo tracking
+          PRECOMMIT_VAUXOO_EXECUTED=true
           PRECOMMIT_VAUXOO_SUCCESS=true
           PRECOMMIT_VAUXOO_OUTPUT=""
 
@@ -775,6 +800,7 @@
 
           if [ -z "$MODULES_TO_CHECK" ]; then
             echo "No Odoo modules detected in changed files"
+            PRECOMMIT_VAUXOO_STATUS="⏭️ SKIPPED"
             echo "### ℹ️ No Odoo Modules" >> $GITHUB_STEP_SUMMARY
             echo "No Odoo modules detected in changed files for pre-commit-vauxoo validation" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
@@ -827,37 +853,82 @@
               fi
             done
 
-            # Summary results
-            echo "================================================="
-            echo "PRE-COMMIT-VAUXOO VALIDATION SUMMARY"
-            echo "================================================="
-
+            # Set final status
             if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "true" ]; then
-              echo "🎉 ALL PRE-COMMIT-VAUXOO VALIDATIONS PASSED!"
-              echo "## ✅ **Pre-commit-vauxoo Validation Passed!**" >> $GITHUB_STEP_SUMMARY
-              echo "All detected modules pass pre-commit-vauxoo quality standards." >> $GITHUB_STEP_SUMMARY
-              echo "🏆 **Ready for AgroMarin production!**" >> $GITHUB_STEP_SUMMARY
-              echo "::notice::All pre-commit-vauxoo validation checks passed"
+              PRECOMMIT_VAUXOO_STATUS="✅ PASSED"
             else
-              echo "❌ PRE-COMMIT-VAUXOO VALIDATIONS FAILED"
-              echo "## ❌ **Pre-commit-vauxoo Validation Failed**" >> $GITHUB_STEP_SUMMARY
-              echo "Please fix the errors shown above." >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-              echo "### 🛠️ How to fix:" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
-              echo "# Run pre-commit-vauxoo locally for each module:" >> $GITHUB_STEP_SUMMARY
-              for module in $MODULES_TO_CHECK; do
-                echo "pre-commit-vauxoo -t all -p $module" >> $GITHUB_STEP_SUMMARY
-              done
-              echo "" >> $GITHUB_STEP_SUMMARY
-              echo "# Fix any issues found, then commit:" >> $GITHUB_STEP_SUMMARY
-              echo "git add ." >> $GITHUB_STEP_SUMMARY
-              echo "git commit -m 'fix: pre-commit-vauxoo quality fixes'" >> $GITHUB_STEP_SUMMARY
-              echo "git push" >> $GITHUB_STEP_SUMMARY
-              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-              echo "::error::Pre-commit-vauxoo validation failed"
-              exit 1
+              PRECOMMIT_VAUXOO_STATUS="❌ FAILED"
             fi
+          fi
+
+          # UPDATE FINAL SUMMARY TABLE WITH PRE-COMMIT-VAUXOO RESULTS
+          echo ""
+          echo "================================================="
+          echo "        COMPLETE VALIDATION SUMMARY"
+          echo "================================================="
+
+          # Console output with 9 tools (all completed)
+          printf "%-25s | %-10s | %-12s\n" "TOOL" "EXECUTED" "STATUS"
+          echo "-------------------------------------------------"
+          printf "%-25s | %-10s | %-12s\n" "1. Autoflake Cleaner" "${AUTOFLAKE_EXECUTED:-NO}" "${AUTOFLAKE_STATUS:-SKIPPED}"
+          printf "%-25s | %-10s | %-12s\n" "2. Pyupgrade Modernizer" "${PYUPGRADE_EXECUTED:-NO}" "${PYUPGRADE_STATUS:-SKIPPED}"
+          printf "%-25s | %-10s | %-12s\n" "3. Black Formatter" "${BLACK_EXECUTED:-NO}" "${BLACK_STATUS:-SKIPPED}"
+          printf "%-25s | %-10s | %-12s\n" "4. isort Organizer" "${ISORT_EXECUTED:-NO}" "${ISORT_STATUS:-SKIPPED}"
+          printf "%-25s | %-10s | %-12s\n" "5. Flake8 Basic Linter" "${FLAKE8_EXECUTED:-NO}" "${FLAKE8_STATUS:-SKIPPED}"
+          printf "%-25s | %-10s | %-12s\n" "6. Flake8-Bugbear Advanced" "${FLAKE8_BUGBEAR_EXECUTED:-NO}" "${FLAKE8_BUGBEAR_STATUS:-SKIPPED}"
+          printf "%-25s | %-10s | %-12s\n" "7. Bandit Security" "${BANDIT_EXECUTED:-NO}" "${BANDIT_STATUS:-SKIPPED}"
+          printf "%-25s | %-10s | %-12s\n" "8. Pylint-Odoo Checker" "${PYLINT_EXECUTED:-NO}" "${PYLINT_STATUS:-SKIPPED}"
+          printf "%-25s | %-10s | %-12s\n" "9. Pre-commit-vauxoo" "$($PRECOMMIT_VAUXOO_EXECUTED && echo 'YES' || echo 'NO')" "$PRECOMMIT_VAUXOO_STATUS"
+          echo "================================================="
+
+          # UPDATE GITHUB STEP SUMMARY WITH FINAL TABLE
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "## 🏁 **COMPLETE VALIDATION CHECKLIST**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| # | Tool | Executed | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|------|----------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| 1 | **Autoflake Cleaner** | ${AUTOFLAKE_EXECUTED:-⏭️ NO} | ${AUTOFLAKE_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 2 | **Pyupgrade Modernizer** | ${PYUPGRADE_EXECUTED:-⏭️ NO} | ${PYUPGRADE_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 3 | **Black Formatter** | ${BLACK_EXECUTED:-⏭️ NO} | ${BLACK_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 4 | **isort Organizer** | ${ISORT_EXECUTED:-⏭️ NO} | ${ISORT_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 5 | **Flake8 Basic Linter** | ${FLAKE8_EXECUTED:-⏭️ NO} | ${FLAKE8_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 6 | **Flake8-Bugbear Advanced** | ${FLAKE8_BUGBEAR_EXECUTED:-⏭️ NO} | ${FLAKE8_BUGBEAR_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 7 | **Bandit Security** | ${BANDIT_EXECUTED:-⏭️ NO} | ${BANDIT_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 8 | **Pylint-Odoo Checker** | ${PYLINT_EXECUTED:-⏭️ NO} | ${PYLINT_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9 | **Pre-commit-vauxoo** | $($PRECOMMIT_VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PRECOMMIT_VAUXOO_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Summary results
+          echo "================================================="
+          echo "FINAL VALIDATION RESULTS"
+          echo "================================================="
+
+          if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "true" ]; then
+            echo "🎉 ALL VALIDATIONS PASSED INCLUDING PRE-COMMIT-VAUXOO!"
+            echo "## ✅ **Complete Validation Passed!**" >> $GITHUB_STEP_SUMMARY
+            echo "All detected modules pass complete quality standards." >> $GITHUB_STEP_SUMMARY
+            echo "🏆 **Ready for AgroMarin production!**" >> $GITHUB_STEP_SUMMARY
+            echo "::notice::All validation checks including pre-commit-vauxoo passed"
+          else
+            echo "❌ PRE-COMMIT-VAUXOO VALIDATIONS FAILED"
+            echo "## ❌ **Pre-commit-vauxoo Validation Failed**" >> $GITHUB_STEP_SUMMARY
+            echo "Please fix the errors shown above." >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### 🛠️ How to fix:" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+            echo "# Run pre-commit-vauxoo locally for each module:" >> $GITHUB_STEP_SUMMARY
+            for module in $MODULES_TO_CHECK; do
+              echo "pre-commit-vauxoo -t all -p $module" >> $GITHUB_STEP_SUMMARY
+            done
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "# Fix any issues found, then commit:" >> $GITHUB_STEP_SUMMARY
+            echo "git add ." >> $GITHUB_STEP_SUMMARY
+            echo "git commit -m 'fix: pre-commit-vauxoo quality fixes'" >> $GITHUB_STEP_SUMMARY
+            echo "git push" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo "::error::Pre-commit-vauxoo validation failed"
+            exit 1
           fi
 
           # Cleanup
