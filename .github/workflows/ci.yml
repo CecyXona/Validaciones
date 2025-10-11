@@ -824,147 +824,244 @@
       - name: Comment PR with validation results
         if: github.event_name == 'pull_request' && always()
         run: |
-          # Crear archivo con el script de comentario mejorado
-          cat << 'SCRIPT_EOF' > comment_script.js
-          const { execSync } = require('child_process');
+          # Crear el comentario directamente en bash (sin JavaScript)
+          COMMENT_FILE="pr_comment.md"
 
-          const pythonSuccess = process.env.PYTHON_VALIDATION_SUCCESS === 'true';
-          const precommitSuccess = process.env.PRECOMMIT_VAUXOO_SUCCESS !== 'false';
-          const fileCount = process.env.FILE_COUNT || '0';
-          const detectedCommit = process.env.DETECTED_COMMIT || 'Unknown';
-          const modulesValidated = process.env.MODULES_VALIDATED || 'None';
+          # Variables del pipeline
+          PYTHON_SUCCESS="${PYTHON_VALIDATION_SUCCESS:-false}"
+          PRECOMMIT_SUCCESS="${PRECOMMIT_VAUXOO_SUCCESS:-false}"
+          FILE_COUNT="${FILE_COUNT:-0}"
+          DETECTED_COMMIT="${DETECTED_COMMIT:-Unknown}"
+          MODULES_VALIDATED="${MODULES_VALIDATED:-None}"
 
-          const overallSuccess = pythonSuccess && precommitSuccess;
-          const statusEmoji = overallSuccess ? '✅' : '❌';
-          const statusText = overallSuccess ? 'PASSED' : 'FAILED';
-
-          let comment = `## ${statusEmoji} AgroMarin Code Quality Report\n\n`;
-          comment += `**Pipeline Status:** ${statusText}\n`;
-          comment += `**Files Analyzed:** ${fileCount}\n`;
-          comment += `**Commit:** \`${detectedCommit}\`\n`;
-          comment += `**Modules Validated:** ${modulesValidated}\n`;
-          comment += `**Timestamp:** ${new Date().toISOString()}\n\n`;
-
-          // Validation Results Table
-          comment += `### 📊 Validation Results\n\n`;
-          comment += `| Tool | Status |\n`;
-          comment += `|------|--------|\n`;
-          comment += `| **🔧 Autoflake Cleaner** | ${process.env.AUTOFLAKE_STATUS || 'SKIPPED'} |\n`;
-          comment += `| **⬆️ Pyupgrade Modernizer** | ${process.env.PYUPGRADE_STATUS || 'SKIPPED'} |\n`;
-          comment += `| **⚫ Black Formatter** | ${process.env.BLACK_STATUS || 'SKIPPED'} |\n`;
-          comment += `| **📋 isort Organizer** | ${process.env.ISORT_STATUS || 'SKIPPED'} |\n`;
-          comment += `| **🔍 Flake8 Linter** | ${process.env.FLAKE8_STATUS || 'SKIPPED'} |\n`;
-          comment += `| **🐛 Flake8-Bugbear** | ${process.env.FLAKE8_BUGBEAR_STATUS || 'SKIPPED'} |\n`;
-          comment += `| **🛡️ Bandit Security** | ${process.env.BANDIT_STATUS || 'SKIPPED'} |\n`;
-          comment += `| **🐍 Pylint-Odoo** | ${process.env.PYLINT_STATUS || 'SKIPPED'} |\n`;
-          comment += `| **⚙️ Pre-commit-vauxoo** | ${process.env.PRECOMMIT_VAUXOO_STATUS || 'PENDING'} |\n`;
-          comment += `| └─ **🔧 Autofix checks** | ${process.env.AUTOFIX_CHECKS_STATUS || 'PENDING'} |\n`;
-          comment += `| └─ **⚠️ Mandatory checks** | ${process.env.MANDATORY_CHECKS_STATUS || 'PENDING'} |\n`;
-          comment += `| └─ **📝 Optional checks** | ${process.env.OPTIONAL_CHECKS_STATUS || 'PENDING'} |\n\n`;
-
-          if (!overallSuccess) {
-            // Python Validation Details
-            let hasValidationDetails = false;
-            const pythonTools = [
-              { name: 'Autoflake', env: 'AUTOFLAKE', details: 'AUTOFLAKE_DETAILS' },
-              { name: 'Pyupgrade', env: 'PYUPGRADE', details: 'PYUPGRADE_DETAILS' },
-              { name: 'Black', env: 'BLACK', details: 'BLACK_DETAILS' },
-              { name: 'isort', env: 'ISORT', details: 'ISORT_DETAILS' },
-              { name: 'Flake8', env: 'FLAKE8', details: 'FLAKE8_DETAILS' },
-              { name: 'Flake8-Bugbear', env: 'FLAKE8_BUGBEAR', details: 'FLAKE8_BUGBEAR_DETAILS' },
-              { name: 'Bandit', env: 'BANDIT', details: 'BANDIT_DETAILS' },
-              { name: 'Pylint-Odoo', env: 'PYLINT', details: 'PYLINT_DETAILS' }
-            ];
-
-            pythonTools.forEach(tool => {
-              const status = process.env[tool.env + '_STATUS'];
-              const details = process.env[tool.details];
-              if (status && status.includes('❌') && details && details.trim()) {
-                if (!hasValidationDetails) {
-                  comment += `### 🐍 **Python Validation Issues**\n\n`;
-                  hasValidationDetails = true;
-                }
-                comment += `#### ${tool.name} Issues:\n`;
-                comment += details;
-                comment += `\n`;
-              }
-            });
-
-            // Pre-commit-vauxoo Module Observations
-            if (process.env.PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS && process.env.PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS.trim()) {
-              comment += `### 🔧 **Pre-commit-vauxoo Module Analysis**\n\n`;
-              comment += process.env.PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS;
-              comment += `\n`;
-            }
-
-            // Pre-commit-vauxoo Detailed Results
-            if (process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS && process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS.trim()) {
-              comment += `### 📋 **Pre-commit-vauxoo Detailed Report**\n\n`;
-              comment += process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS;
-              comment += `\n`;
-            }
-
-            // Quick Fix Commands
-            comment += `### 🛠️ **Quick Fix Commands**\n\n`;
-            comment += `\`\`\`bash\n`;
-            comment += `# Navigate to your project directory\n`;
-            comment += `cd /path/to/your/project\n\n`;
-
-            if (process.env.AUTOFLAKE_STATUS && process.env.AUTOFLAKE_STATUS.includes('❌')) {
-              comment += `# Fix unused imports and variables\n`;
-              comment += `autoflake --remove-all-unused-imports --remove-unused-variables --in-place **/*.py\n\n`;
-            }
-            if (process.env.PYUPGRADE_STATUS && process.env.PYUPGRADE_STATUS.includes('❌')) {
-              comment += `# Modernize Python syntax\n`;
-              comment += `pyupgrade --py38-plus **/*.py\n\n`;
-            }
-            if (process.env.BLACK_STATUS && process.env.BLACK_STATUS.includes('❌')) {
-              comment += `# Format code with Black\n`;
-              comment += `black **/*.py\n\n`;
-            }
-            if (process.env.ISORT_STATUS && process.env.ISORT_STATUS.includes('❌')) {
-              comment += `# Organize imports\n`;
-              comment += `isort **/*.py\n\n`;
-            }
-            if (process.env.PRECOMMIT_VAUXOO_STATUS && process.env.PRECOMMIT_VAUXOO_STATUS.includes('❌')) {
-              comment += `# Run pre-commit-vauxoo for each module\n`;
-              const modules = modulesValidated.split(' ').filter(m => m.trim());
-              modules.forEach(module => {
-                comment += `pre-commit-vauxoo -t all -p ${module.trim()}\n`;
-              });
-              comment += `\n`;
-            }
-            
-            comment += `# Commit your fixes\n`;
-            comment += `git add .\n`;
-            comment += `git commit -m "fix: address code quality issues"\n`;
-            comment += `git push\n`;
-            comment += `\`\`\`\n\n`;
-
-          } else {
-            comment += `### 🎉 **Congratulations!**\n\n`;
-            comment += `All code quality checks have passed! Your code meets AgroMarin's high standards.\n\n`;
-            comment += `**What's next?**\n`;
-            comment += `- ✅ Your PR is ready for review\n`;
-            comment += `- 🚀 Ready for merge once approved\n`;
-            comment += `- 🏆 Great job maintaining code quality!\n\n`;
-          }
-
-          comment += `---\n`;
-          comment += `🤖 *Automated by AgroMarin CI/CD Pipeline v16.0.0*\n`;
-          comment += `📊 *Generated at ${new Date().toLocaleString('es-MX', { timeZone: 'America/Mexico_City' })} (Mexico Time)*`;
-
-          console.log(JSON.stringify(comment));
-          SCRIPT_EOF
-
-          # Ejecutar el script y guardar el comentario
-          COMMENT_BODY=$(node comment_script.js)
-
-          # Usar GitHub CLI para comentar en el PR
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "Creating PR comment..."
-            echo "$COMMENT_BODY" | gh pr comment ${{ github.event.pull_request.number }} --body-file -
+          # Determinar estado general
+          if [ "$PYTHON_SUCCESS" = "true" ] && [ "$PRECOMMIT_SUCCESS" != "false" ]; then
+            OVERALL_SUCCESS="true"
+            STATUS_EMOJI="✅"
+            STATUS_TEXT="PASSED"
+          else
+            OVERALL_SUCCESS="false"
+            STATUS_EMOJI="❌"
+            STATUS_TEXT="FAILED"
           fi
+
+          # Crear el comentario
+          cat > $COMMENT_FILE << EOF
+  ## $STATUS_EMOJI AgroMarin Code Quality Report
+
+  **Pipeline Status:** $STATUS_TEXT
+  **Files Analyzed:** $FILE_COUNT
+  **Commit:** \`$DETECTED_COMMIT\`
+  **Modules Validated:** $MODULES_VALIDATED
+  **Timestamp:** $(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+  ### 📊 Validation Results
+
+  | Tool | Status |
+  |------|--------|
+  | **🔧 Autoflake Cleaner** | ${AUTOFLAKE_STATUS:-SKIPPED} |
+  | **⬆️ Pyupgrade Modernizer** | ${PYUPGRADE_STATUS:-SKIPPED} |
+  | **⚫ Black Formatter** | ${BLACK_STATUS:-SKIPPED} |
+  | **📋 isort Organizer** | ${ISORT_STATUS:-SKIPPED} |
+  | **🔍 Flake8 Linter** | ${FLAKE8_STATUS:-SKIPPED} |
+  | **🐛 Flake8-Bugbear** | ${FLAKE8_BUGBEAR_STATUS:-SKIPPED} |
+  | **🛡️ Bandit Security** | ${BANDIT_STATUS:-SKIPPED} |
+  | **🐍 Pylint-Odoo** | ${PYLINT_STATUS:-SKIPPED} |
+  | **⚙️ Pre-commit-vauxoo** | ${PRECOMMIT_VAUXOO_STATUS:-PENDING} |
+  | └─ **🔧 Autofix checks** | ${AUTOFIX_CHECKS_STATUS:-PENDING} |
+  | └─ **⚠️ Mandatory checks** | ${MANDATORY_CHECKS_STATUS:-PENDING} |
+  | └─ **📝 Optional checks** | ${OPTIONAL_CHECKS_STATUS:-PENDING} |
+
+  EOF
+
+          # Agregar detalles de errores si los hay
+          if [ "$OVERALL_SUCCESS" = "false" ]; then
+            echo "" >> $COMMENT_FILE
+
+            # Errores de Python
+            HAS_PYTHON_ERRORS=false
+            if [ -n "$AUTOFLAKE_DETAILS" ] && echo "$AUTOFLAKE_STATUS" | grep -q "❌"; then
+              if [ "$HAS_PYTHON_ERRORS" = "false" ]; then
+                echo "### 🐍 Python Validation Issues" >> $COMMENT_FILE
+                echo "" >> $COMMENT_FILE
+                HAS_PYTHON_ERRORS=true
+              fi
+              echo "#### 🔧 Autoflake Issues:" >> $COMMENT_FILE
+              echo "$AUTOFLAKE_DETAILS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if [ -n "$PYUPGRADE_DETAILS" ] && echo "$PYUPGRADE_STATUS" | grep -q "❌"; then
+              if [ "$HAS_PYTHON_ERRORS" = "false" ]; then
+                echo "### 🐍 Python Validation Issues" >> $COMMENT_FILE
+                echo "" >> $COMMENT_FILE
+                HAS_PYTHON_ERRORS=true
+              fi
+              echo "#### ⬆️ Pyupgrade Issues:" >> $COMMENT_FILE
+              echo "$PYUPGRADE_DETAILS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if [ -n "$BLACK_DETAILS" ] && echo "$BLACK_STATUS" | grep -q "❌"; then
+              if [ "$HAS_PYTHON_ERRORS" = "false" ]; then
+                echo "### 🐍 Python Validation Issues" >> $COMMENT_FILE
+                echo "" >> $COMMENT_FILE
+                HAS_PYTHON_ERRORS=true
+              fi
+              echo "#### ⚫ Black Formatter Issues:" >> $COMMENT_FILE
+              echo "$BLACK_DETAILS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if [ -n "$ISORT_DETAILS" ] && echo "$ISORT_STATUS" | grep -q "❌"; then
+              if [ "$HAS_PYTHON_ERRORS" = "false" ]; then
+                echo "### 🐍 Python Validation Issues" >> $COMMENT_FILE
+                echo "" >> $COMMENT_FILE
+                HAS_PYTHON_ERRORS=true
+              fi
+              echo "#### 📋 isort Issues:" >> $COMMENT_FILE
+              echo "$ISORT_DETAILS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if [ -n "$FLAKE8_DETAILS" ] && echo "$FLAKE8_STATUS" | grep -q "❌"; then
+              if [ "$HAS_PYTHON_ERRORS" = "false" ]; then
+                echo "### 🐍 Python Validation Issues" >> $COMMENT_FILE
+                echo "" >> $COMMENT_FILE
+                HAS_PYTHON_ERRORS=true
+              fi
+              echo "#### 🔍 Flake8 Issues:" >> $COMMENT_FILE
+              echo "$FLAKE8_DETAILS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if [ -n "$FLAKE8_BUGBEAR_DETAILS" ] && echo "$FLAKE8_BUGBEAR_STATUS" | grep -q "❌"; then
+              if [ "$HAS_PYTHON_ERRORS" = "false" ]; then
+                echo "### 🐍 Python Validation Issues" >> $COMMENT_FILE
+                echo "" >> $COMMENT_FILE
+                HAS_PYTHON_ERRORS=true
+              fi
+              echo "#### 🐛 Flake8-Bugbear Issues:" >> $COMMENT_FILE
+              echo "$FLAKE8_BUGBEAR_DETAILS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if [ -n "$BANDIT_DETAILS" ] && echo "$BANDIT_STATUS" | grep -q "❌"; then
+              if [ "$HAS_PYTHON_ERRORS" = "false" ]; then
+                echo "### 🐍 Python Validation Issues" >> $COMMENT_FILE
+                echo "" >> $COMMENT_FILE
+                HAS_PYTHON_ERRORS=true
+              fi
+              echo "#### 🛡️ Bandit Security Issues:" >> $COMMENT_FILE
+              echo "$BANDIT_DETAILS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if [ -n "$PYLINT_DETAILS" ] && echo "$PYLINT_STATUS" | grep -q "❌"; then
+              if [ "$HAS_PYTHON_ERRORS" = "false" ]; then
+                echo "### 🐍 Python Validation Issues" >> $COMMENT_FILE
+                echo "" >> $COMMENT_FILE
+                HAS_PYTHON_ERRORS=true
+              fi
+              echo "#### 🐍 Pylint-Odoo Issues:" >> $COMMENT_FILE
+              echo "$PYLINT_DETAILS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            # Observaciones de pre-commit-vauxoo
+            if [ -n "$PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS" ]; then
+              echo "### 🔧 Pre-commit-vauxoo Module Analysis" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+              echo "$PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            # Detalles de pre-commit-vauxoo
+            if [ -n "$PRECOMMIT_VAUXOO_DETAILED_ERRORS" ]; then
+              echo "### 📋 Pre-commit-vauxoo Detailed Report" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+              echo "$PRECOMMIT_VAUXOO_DETAILED_ERRORS" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            # Comandos de corrección
+            echo "### 🛠️ Quick Fix Commands" >> $COMMENT_FILE
+            echo "" >> $COMMENT_FILE
+            echo "\`\`\`bash" >> $COMMENT_FILE
+            echo "# Navigate to your project directory" >> $COMMENT_FILE
+            echo "cd /path/to/your/project" >> $COMMENT_FILE
+            echo "" >> $COMMENT_FILE
+
+            if echo "$AUTOFLAKE_STATUS" | grep -q "❌"; then
+              echo "# Fix unused imports and variables" >> $COMMENT_FILE
+              echo "autoflake --remove-all-unused-imports --remove-unused-variables --in-place **/*.py" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if echo "$PYUPGRADE_STATUS" | grep -q "❌"; then
+              echo "# Modernize Python syntax" >> $COMMENT_FILE
+              echo "pyupgrade --py38-plus **/*.py" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if echo "$BLACK_STATUS" | grep -q "❌"; then
+              echo "# Format code with Black" >> $COMMENT_FILE
+              echo "black **/*.py" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if echo "$ISORT_STATUS" | grep -q "❌"; then
+              echo "# Organize imports" >> $COMMENT_FILE
+              echo "isort **/*.py" >> $COMMENT_FILE
+              echo "" >> $COMMENT_FILE
+            fi
+
+            if echo "$PRECOMMIT_VAUXOO_STATUS" | grep -q "❌"; then
+              echo "# Run pre-commit-vauxoo for each module" >> $COMMENT_FILE
+              for module in $MODULES_VALIDATED; do
+                if [ -n "$module" ]; then
+                  echo "pre-commit-vauxoo -t all -p $module" >> $COMMENT_FILE
+                fi
+              done
+              echo "" >> $COMMENT_FILE
+            fi
+
+            echo "# Commit your fixes" >> $COMMENT_FILE
+            echo "git add ." >> $COMMENT_FILE
+            echo "git commit -m \"fix: address code quality issues\"" >> $COMMENT_FILE
+            echo "git push" >> $COMMENT_FILE
+            echo "\`\`\`" >> $COMMENT_FILE
+            echo "" >> $COMMENT_FILE
+
+          else
+            # Mensaje de éxito
+            cat >> $COMMENT_FILE << EOF
+
+  ### 🎉 Congratulations!
+
+  All code quality checks have passed! Your code meets AgroMarin's high standards.
+
+  **What's next?**
+  - ✅ Your PR is ready for review
+  - 🚀 Ready for merge once approved
+  - 🏆 Great job maintaining code quality!
+
+  EOF
+          fi
+
+          # Footer
+          cat >> $COMMENT_FILE << EOF
+  ---
+  🤖 *Automated by AgroMarin CI/CD Pipeline v16.0.0*
+  📊 *Generated at $(date -u +"%Y-%m-%d %H:%M:%S") UTC*
+  EOF
+
+          # Comentar en el PR usando GitHub CLI
+          echo "Creating PR comment..."
+          gh pr comment ${{ github.event.pull_request.number }} --body-file $COMMENT_FILE
+
+          echo "PR comment created successfully!"
+
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
