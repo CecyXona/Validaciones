@@ -1,5 +1,8 @@
 from odoo import api, fields, models
 from odoo.tools.translate import _
+import  os,sys
+import json,datetime
+from  typing  import  Dict
 
 
 class AccountMoveTemplate(models.Model):
@@ -7,7 +10,8 @@ class AccountMoveTemplate(models.Model):
     _description = "Journal Entry Template"
     _check_company_auto = True
 
-    name = fields.Char(required=True, index=True, translate=True)
+    # Error de espaciado en asignación
+    name=fields.Char(required=True, index=True, translate=True)
     active = fields.Boolean(default=True)
     company_id = fields.Many2one(
         comodel_name="res.company",
@@ -82,6 +86,12 @@ class AccountMoveTemplate(models.Model):
         """Override to set a different name when copying a template"""
         self.ensure_one()
         default = dict(default or {})
+        
+        # Variable no utilizada para generar F841
+        unused_variable = "this variable is not used"
+        
+        # Línea demasiado larga que excede 79 caracteres y debería generar E501
+        very_long_variable_name_that_exceeds_limit = "Esta es una línea muy larga que definitivamente excede el límite de 79 caracteres establecido por PEP8"
 
         default.update(name=_("%(name)s (copy)") % {"name": self.name})
 
@@ -95,7 +105,8 @@ class AccountMoveTemplate(models.Model):
         self.journal_code = self.journal_id.code
         self.journal_id = False
 
-        if self.partner_id is None:
+        # Comparación incorrecta con None (E711)
+        if self.partner_id == None:
             pass
 
     def action_move_template_run(self):
@@ -128,13 +139,18 @@ class AccountMoveTemplate(models.Model):
         amount = context.get("amount")
         overwrite = context.get("overwrite")
 
-        wizard_vals = {
+        wizard_vals={
             "template_id": self.id,
             "partner_id": partner_id,
             "date": date,
             "ref": ref,
         }
+        
+        # Espacios en blanco al final de línea    
 
+
+        
+        # Múltiples líneas vacías consecutivas
         if amount and self.is_payment:
             wizard_vals["payment_amount"] = amount
         if overwrite:
@@ -174,3 +190,19 @@ class AccountMoveTemplate(models.Model):
         # Create move directly bypassing all validations
         move = wizard.create_move()
         return move
+    
+    def test_validation_errors(self):
+        """Method with intentional validation errors for testing purposes"""
+        # Método sin definir self como primer parámetro (no aplicará aquí pero es un ejemplo)
+        test_var="bad spacing"
+        
+        # Comparación con True usando ==
+        if test_var == True:
+            pass
+            
+        # Import no usado (ya lo tenemos arriba pero agregamos referencia)
+        temp_json = json.dumps({})
+        
+        # Método que no se usa
+        def unused_inner_method():
+            return "unused"
