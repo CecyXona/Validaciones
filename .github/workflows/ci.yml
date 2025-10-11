@@ -8,6 +8,10 @@
   jobs:
     pre-commit-validation:
       runs-on: ubuntu-latest
+      permissions:
+        contents: read
+        pull-requests: write
+        checks: write
 
       steps:
       - name: Checkout code
@@ -249,6 +253,9 @@
           echo "FILE_COUNT=$FILE_COUNT" >> $GITHUB_ENV
           echo "PYTHON_FILES=$PYTHON_FILES" >> $GITHUB_ENV
           echo "DETECTED_COMMIT=$DETECTED_COMMIT" >> $GITHUB_ENV
+          
+          # Initialize PR comment content
+          echo "PR_COMMENT_CONTENT=" >> $GITHUB_ENV
 
           # VALIDATION LOGIC
           if [ $FILE_COUNT -lt 20 ]; then
@@ -655,7 +662,7 @@
             echo "" >> $GITHUB_STEP_SUMMARY
           fi
 
-          # Store validation status for pre-commit-vauxoo step
+          # Store validation status for pre-commit-vauxoo step and PR comment
           echo "AUTOFLAKE_EXECUTED=$AUTOFLAKE_EXECUTED" >> $GITHUB_ENV
           echo "AUTOFLAKE_STATUS=$AUTOFLAKE_STATUS" >> $GITHUB_ENV
           echo "PYUPGRADE_EXECUTED=$PYUPGRADE_EXECUTED" >> $GITHUB_ENV
@@ -760,6 +767,69 @@
 
           # Store the Python validation result for final decision
           echo "PYTHON_VALIDATION_SUCCESS=$OVERALL_SUCCESS" >> $GITHUB_ENV
+          
+          # Build PR comment content for Python validation
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "Building PR comment content for Python validation..."
+            
+            # Create the comment content file
+            cat > pr_comment_python.md << 'EOF'
+          ## 🐍 Python Validation Results
+
+          ### 📊 Detection Summary
+          - **Event:** ${{ github.event_name }}
+          - **Detected Commit:** `${DETECTED_COMMIT}`
+          - **Files Analyzed:** ${FILE_COUNT} total (${PYTHON_FILES} Python files)
+
+          ### 🚀 Python Tools Validation (8 tools)
+
+          | # | Tool | Status | Details |
+          |---|------|--------|---------|
+          EOF
+
+            # Add each tool result
+            echo "| 1 | **Autoflake Cleaner** | $AUTOFLAKE_STATUS | Remove unused imports/variables |" >> pr_comment_python.md
+            echo "| 2 | **Pyupgrade Modernizer** | $PYUPGRADE_STATUS | Modernize Python syntax |" >> pr_comment_python.md
+            echo "| 3 | **Black Formatter** | $BLACK_STATUS | Code formatting |" >> pr_comment_python.md
+            echo "| 4 | **isort Organizer** | $ISORT_STATUS | Import organization |" >> pr_comment_python.md
+            echo "| 5 | **Flake8 Basic Linter** | $FLAKE8_STATUS | Basic linting |" >> pr_comment_python.md
+            echo "| 6 | **Flake8-Bugbear Advanced** | $FLAKE8_BUGBEAR_STATUS | Advanced linting |" >> pr_comment_python.md
+            echo "| 7 | **Bandit Security** | $BANDIT_STATUS | Security analysis |" >> pr_comment_python.md
+            echo "| 8 | **Pylint-Odoo Checker** | $PYLINT_STATUS | Odoo-specific checks |" >> pr_comment_python.md
+            
+            echo "" >> pr_comment_python.md
+            
+            if [ "$OVERALL_SUCCESS" = "true" ]; then
+              echo "### ✅ **Result: All Python validations passed!**" >> pr_comment_python.md
+              echo "" >> pr_comment_python.md
+              echo "🎉 All Python files meet quality standards. Proceeding with pre-commit-vauxoo validation..." >> pr_comment_python.md
+            else
+              echo "### ❌ **Result: Python validation failed**" >> pr_comment_python.md
+              echo "" >> pr_comment_python.md
+              echo "⚠️ Please fix the Python errors shown in the workflow logs. Check the **Files changed** tab for specific error annotations." >> pr_comment_python.md
+              echo "" >> pr_comment_python.md
+              echo "### 🛠️ Quick Fix Commands:" >> pr_comment_python.md
+              echo "\`\`\`bash" >> pr_comment_python.md
+              if [ -n "$PYTHON_FILES_LIST" ]; then
+                echo "# Step 1: Clean and modernize" >> pr_comment_python.md
+                echo "autoflake --remove-all-unused-imports --remove-unused-variables --in-place $PYTHON_FILES_LIST" >> pr_comment_python.md
+                echo "pyupgrade --py38-plus $PYTHON_FILES_LIST" >> pr_comment_python.md
+                echo "" >> pr_comment_python.md
+                echo "# Step 2: Format and organize" >> pr_comment_python.md
+                echo "black $PYTHON_FILES_LIST" >> pr_comment_python.md
+                echo "isort $PYTHON_FILES_LIST" >> pr_comment_python.md
+              fi
+              echo "" >> pr_comment_python.md
+              echo "git add ." >> pr_comment_python.md
+              echo "git commit -m 'fix: python code quality improvements'" >> pr_comment_python.md
+              echo "git push" >> pr_comment_python.md
+              echo "\`\`\`" >> pr_comment_python.md
+            fi
+            
+            echo "" >> pr_comment_python.md
+            echo "---" >> pr_comment_python.md
+            echo "*⏳ Pre-commit-vauxoo validation will continue...*" >> pr_comment_python.md
+          fi
 
           # NO EXIT - Continue to pre-commit-vauxoo step
 
@@ -1136,9 +1206,179 @@
             echo "::error::Pipeline validation failed"
             exit 1
           fi
+          
+          # Store pre-commit-vauxoo results for PR comment
+          echo "PRECOMMIT_VAUXOO_SUCCESS=$PRECOMMIT_VAUXOO_SUCCESS" >> $GITHUB_ENV
+          echo "AUTOFIX_CHECKS_STATUS=$AUTOFIX_CHECKS_STATUS" >> $GITHUB_ENV
+          echo "MANDATORY_CHECKS_STATUS=$MANDATORY_CHECKS_STATUS" >> $GITHUB_ENV
+          echo "OPTIONAL_CHECKS_STATUS=$OPTIONAL_CHECKS_STATUS" >> $GITHUB_ENV
+
+          # Build final PR comment content
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "Building final PR comment content..."
+            
+            # Create the final comment content file
+            cat > pr_comment_final.md << 'EOF'
+          ## 🔧 Pre-commit-vauxoo Validation Results
+
+          ### 📦 Modules Detected
+          EOF
+            if [ -n "$MODULES_TO_CHECK" ]; then
+              for module in $MODULES_TO_CHECK; do
+                echo "- **$module**" >> pr_comment_final.md
+              done
+            else
+              echo "- *No Odoo modules detected*" >> pr_comment_final.md
+            fi
+            
+            echo "" >> pr_comment_final.md
+            echo "### 🔧 Pre-commit-vauxoo Results" >> pr_comment_final.md
+            echo "" >> pr_comment_final.md
+            echo "| Category | Status | Description |" >> pr_comment_final.md
+            echo "|----------|--------|-------------|" >> pr_comment_final.md
+            echo "| **Autofix checks** | $AUTOFIX_CHECKS_STATUS | Automatic formatting and style fixes |" >> pr_comment_final.md
+            echo "| **Mandatory checks** | $MANDATORY_CHECKS_STATUS | Critical quality and compliance rules |" >> pr_comment_final.md
+            echo "| **Optional checks** | $OPTIONAL_CHECKS_STATUS | Additional best practices and recommendations |" >> pr_comment_final.md
+            echo "" >> pr_comment_final.md
+            
+            if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "true" ]; then
+              echo "### ✅ **All pre-commit-vauxoo checks passed!**" >> pr_comment_final.md
+              echo "" >> pr_comment_final.md
+              echo "🏆 All Odoo modules meet Vauxoo quality standards and are ready for production!" >> pr_comment_final.md
+            else
+              echo "### ❌ **Pre-commit-vauxoo validation failed**" >> pr_comment_final.md
+              echo "" >> pr_comment_final.md
+              echo "⚠️ Some Odoo modules have quality issues. Please check the workflow logs for detailed errors." >> pr_comment_final.md
+              echo "" >> pr_comment_final.md
+              echo "### 🛠️ How to fix:" >> pr_comment_final.md
+              echo "\`\`\`bash" >> pr_comment_final.md
+              if [ -n "$MODULES_TO_CHECK" ]; then
+                echo "# Run pre-commit-vauxoo locally for each module:" >> pr_comment_final.md
+                for module in $MODULES_TO_CHECK; do
+                  echo "pre-commit-vauxoo -t all -p $module" >> pr_comment_final.md
+                done
+              fi
+              echo "" >> pr_comment_final.md
+              echo "# Fix any issues found, then commit:" >> pr_comment_final.md
+              echo "git add ." >> pr_comment_final.md
+              echo "git commit -m 'fix: odoo quality improvements'" >> pr_comment_final.md
+              echo "git push" >> pr_comment_final.md
+              echo "\`\`\`" >> pr_comment_final.md
+            fi
+          fi
 
           # Cleanup
           rm -rf "$TEMP_DIR"
+
+      - name: Comment on PR with validation results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            
+            // Build the complete comment content
+            let commentBody = '';
+            
+            // Add header
+            commentBody += '# 🚀 **Enhanced Code Quality Validation Report**\n\n';
+            commentBody += `**Pipeline Version:** v15.0.0-enhanced-python-tools-with-precommit-vauxoo-breakdown\n`;
+            commentBody += `**Triggered by:** ${context.eventName}\n`;
+            commentBody += `**Commit:** \`${context.sha}\`\n`;
+            commentBody += `**Workflow Run:** [View Details](${context.payload.repository.html_url}/actions/runs/${context.runId})\n\n`;
+            
+            // Add Python validation results if file exists
+            try {
+              const pythonResults = fs.readFileSync('pr_comment_python.md', 'utf8');
+              commentBody += pythonResults + '\n\n';
+            } catch (error) {
+              console.log('Python results file not found, skipping...');
+              commentBody += '## 🐍 Python Validation\n\n';
+              commentBody += '⏭️ *No Python files detected or validation skipped*\n\n';
+            }
+            
+            // Add pre-commit-vauxoo results if file exists
+            try {
+              const vauxooResults = fs.readFileSync('pr_comment_final.md', 'utf8');
+              commentBody += vauxooResults + '\n\n';
+            } catch (error) {
+              console.log('Pre-commit-vauxoo results file not found, skipping...');
+              commentBody += '## 🔧 Pre-commit-vauxoo Validation\n\n';
+              commentBody += '⏭️ *No Odoo modules detected or validation skipped*\n\n';
+            }
+            
+            // Add summary
+            const pythonSuccess = process.env.PYTHON_VALIDATION_SUCCESS === 'true';
+            const vauxooSuccess = process.env.PRECOMMIT_VAUXOO_SUCCESS === 'true';
+            const overallSuccess = pythonSuccess && vauxooSuccess;
+            
+            commentBody += '---\n\n';
+            commentBody += '## 📋 **Final Summary**\n\n';
+            
+            if (overallSuccess) {
+              commentBody += '### ✅ **All Validations Passed!**\n\n';
+              commentBody += '🎉 **Congratulations!** Your code meets all quality standards:\n';
+              commentBody += '- ✅ Python code quality (8 tools)\n';
+              commentBody += '- ✅ Odoo module standards (pre-commit-vauxoo)\n\n';
+              commentBody += '🚀 **Ready for merge!** This PR is ready for AgroMarin production.\n\n';
+            } else {
+              commentBody += '### ❌ **Validation Failed**\n\n';
+              commentBody += '⚠️ **Please fix the following issues:**\n';
+              
+              if (!pythonSuccess) {
+                commentBody += '- ❌ Python validation issues found\n';
+              } else {
+                commentBody += '- ✅ Python validation passed\n';
+              }
+              
+              if (!vauxooSuccess) {
+                commentBody += '- ❌ Pre-commit-vauxoo validation issues found\n';
+              } else {
+                commentBody += '- ✅ Pre-commit-vauxoo validation passed\n';
+              }
+              
+              commentBody += '\n📝 **Next Steps:**\n';
+              commentBody += '1. Review the detailed error messages above\n';
+              commentBody += '2. Use the provided fix commands\n';
+              commentBody += '3. Commit and push your changes\n';
+              commentBody += '4. The workflow will re-run automatically\n\n';
+            }
+            
+            commentBody += '---\n';
+            commentBody += '*🤖 This comment was automatically generated by the Enhanced CI/CD Pipeline*\n';
+            commentBody += `*Last updated: ${new Date().toISOString()}*`;
+            
+            // Check if there's already a comment from this workflow
+            const comments = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            
+            const botComment = comments.data.find(comment => 
+              comment.user.type === 'Bot' && 
+              comment.body.includes('Enhanced Code Quality Validation Report')
+            );
+            
+            if (botComment) {
+              // Update existing comment
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+                body: commentBody
+              });
+              console.log('Updated existing PR comment');
+            } else {
+              // Create new comment
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: commentBody
+              });
+              console.log('Created new PR comment');
+            }
 
       - name: Upload error report
         if: failure()
