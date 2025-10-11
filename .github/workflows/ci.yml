@@ -34,6 +34,7 @@
           pip install pyupgrade==3.15.0
           pip install flake8-bugbear==23.12.2
           pip install bandit==1.7.5
+          pip install pre-commit-vauxoo
 
       - name: Cache pre-commit hooks
         uses: actions/cache@v4
@@ -732,6 +733,136 @@
             exit 0
           fi
 
+      - name: Run pre-commit-vauxoo validation
+        if: env.FILE_COUNT != '' && env.FILE_COUNT != '0'
+        run: |
+          echo "============================================="
+          echo "PRE-COMMIT-VAUXOO VALIDATION"
+          echo "============================================="
+          echo "Files to validate: $FINAL_FILES"
+          echo "File count: $FILE_COUNT"
+          echo "Detected from: $DETECTED_COMMIT"
+
+          # Initialize validation tracking
+          PRECOMMIT_VAUXOO_SUCCESS=true
+          PRECOMMIT_VAUXOO_OUTPUT=""
+
+          # Create a temporary directory for module validation
+          TEMP_DIR=$(mktemp -d)
+          echo "Using temporary directory: $TEMP_DIR"
+
+          # Detect Odoo modules in the changed files
+          echo "Detecting Odoo modules from changed files..."
+          MODULES_TO_CHECK=""
+
+          for file in $FINAL_FILES; do
+            if [ -f "$file" ]; then
+              # Find the module directory (contains __manifest__.py)
+              MODULE_DIR=$(dirname "$file")
+              while [ "$MODULE_DIR" != "." ] && [ "$MODULE_DIR" != "/" ]; do
+                if [ -f "$MODULE_DIR/__manifest__.py" ]; then
+                  MODULE_NAME=$(basename "$MODULE_DIR")
+                  if ! echo "$MODULES_TO_CHECK" | grep -q "$MODULE_NAME"; then
+                    MODULES_TO_CHECK="$MODULES_TO_CHECK $MODULE_NAME"
+                    echo "  Found module: $MODULE_NAME (from file: $file)"
+                  fi
+                  break
+                fi
+                MODULE_DIR=$(dirname "$MODULE_DIR")
+              done
+            fi
+          done
+
+          if [ -z "$MODULES_TO_CHECK" ]; then
+            echo "No Odoo modules detected in changed files"
+            echo "### ℹ️ No Odoo Modules" >> $GITHUB_STEP_SUMMARY
+            echo "No Odoo modules detected in changed files for pre-commit-vauxoo validation" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "Modules to validate: $MODULES_TO_CHECK"
+            echo ""
+
+            # Initialize step summary
+            echo "### 🔧 Pre-commit-vauxoo Validation" >> $GITHUB_STEP_SUMMARY
+            echo "**Modules detected:** $MODULES_TO_CHECK" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+
+            # Run pre-commit-vauxoo for each detected module
+            for module in $MODULES_TO_CHECK; do
+              echo "--- Validating module: $module ---"
+
+              if [ -d "$module" ]; then
+                echo "Running pre-commit-vauxoo on module: $module"
+
+                # Run pre-commit-vauxoo with all checks
+                MODULE_OUTPUT=$(pre-commit-vauxoo -t all -p "$module" 2>&1 || true)
+                MODULE_EXIT_CODE=$?
+
+                echo "Pre-commit-vauxoo exit code for $module: $MODULE_EXIT_CODE"
+
+                if [ $MODULE_EXIT_CODE -eq 0 ]; then
+                  echo "  ✅ Pre-commit-vauxoo passed for $module"
+                  echo "#### ✅ Module: $module" >> $GITHUB_STEP_SUMMARY
+                  echo "All pre-commit-vauxoo checks passed" >> $GITHUB_STEP_SUMMARY
+                  echo "" >> $GITHUB_STEP_SUMMARY
+                else
+                  echo "  ❌ Pre-commit-vauxoo failed for $module"
+                  echo "::error::Pre-commit-vauxoo validation failed for module $module"
+
+                  # Add detailed error output
+                  echo "#### ❌ Module: $module" >> $GITHUB_STEP_SUMMARY
+                  echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+                  echo "$MODULE_OUTPUT" >> $GITHUB_STEP_SUMMARY
+                  echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+                  echo "" >> $GITHUB_STEP_SUMMARY
+
+                  PRECOMMIT_VAUXOO_OUTPUT="$PRECOMMIT_VAUXOO_OUTPUT\n=== Module: $module ===\n$MODULE_OUTPUT"
+                  PRECOMMIT_VAUXOO_SUCCESS=false
+                fi
+
+                echo ""
+              else
+                echo "  ⚠️  Module directory not found: $module"
+                echo "::warning::Module directory not found: $module"
+              fi
+            done
+
+            # Summary results
+            echo "================================================="
+            echo "PRE-COMMIT-VAUXOO VALIDATION SUMMARY"
+            echo "================================================="
+
+            if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "true" ]; then
+              echo "🎉 ALL PRE-COMMIT-VAUXOO VALIDATIONS PASSED!"
+              echo "## ✅ **Pre-commit-vauxoo Validation Passed!**" >> $GITHUB_STEP_SUMMARY
+              echo "All detected modules pass pre-commit-vauxoo quality standards." >> $GITHUB_STEP_SUMMARY
+              echo "🏆 **Ready for AgroMarin production!**" >> $GITHUB_STEP_SUMMARY
+              echo "::notice::All pre-commit-vauxoo validation checks passed"
+            else
+              echo "❌ PRE-COMMIT-VAUXOO VALIDATIONS FAILED"
+              echo "## ❌ **Pre-commit-vauxoo Validation Failed**" >> $GITHUB_STEP_SUMMARY
+              echo "Please fix the errors shown above." >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              echo "### 🛠️ How to fix:" >> $GITHUB_STEP_SUMMARY
+              echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+              echo "# Run pre-commit-vauxoo locally for each module:" >> $GITHUB_STEP_SUMMARY
+              for module in $MODULES_TO_CHECK; do
+                echo "pre-commit-vauxoo -t all -p $module" >> $GITHUB_STEP_SUMMARY
+              done
+              echo "" >> $GITHUB_STEP_SUMMARY
+              echo "# Fix any issues found, then commit:" >> $GITHUB_STEP_SUMMARY
+              echo "git add ." >> $GITHUB_STEP_SUMMARY
+              echo "git commit -m 'fix: pre-commit-vauxoo quality fixes'" >> $GITHUB_STEP_SUMMARY
+              echo "git push" >> $GITHUB_STEP_SUMMARY
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+              echo "::error::Pre-commit-vauxoo validation failed"
+              exit 1
+            fi
+          fi
+
+          # Cleanup
+          rm -rf "$TEMP_DIR"
+
       - name: Upload error report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -751,13 +882,13 @@
           echo "ENHANCED SMART DETECTION PIPELINE RESULT"
           echo "============================================="
           echo "Pre-commit validation: ${{ needs.pre-commit-validation.result }}"
-          echo "Pipeline version: v12.0.0-enhanced-python-tools"
+          echo "Pipeline version: v13.0.0-enhanced-python-tools-with-precommit-vauxoo"
 
           if [ "${{ needs.pre-commit-validation.result }}" = "success" ]; then
-            echo "🎉 SUCCESS: Enhanced smart validation completed!"
-            echo "::notice::Enhanced smart detection pipeline completed successfully"
+            echo "🎉 SUCCESS: Enhanced smart validation with pre-commit-vauxoo completed!"
+            echo "::notice::Enhanced smart detection pipeline with pre-commit-vauxoo completed successfully"
           else
-            echo "❌ FAILURE: Enhanced smart validation failed"
-            echo "::error::Enhanced smart detection pipeline failed"
+            echo "❌ FAILURE: Enhanced smart validation with pre-commit-vauxoo failed"
+            echo "::error::Enhanced smart detection pipeline with pre-commit-vauxoo failed"
             exit 1
           fi
