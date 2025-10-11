@@ -2,6 +2,7 @@
 
   on:
     pull_request:
+      types: [opened, synchronize, reopened, ready_for_review]
     push:
       branches: [ saas-18.2, main ]
 
@@ -57,6 +58,7 @@
           echo "SMART USER COMMIT DETECTION SYSTEM"
           echo "============================================="
           echo "Event: ${{ github.event_name }}"
+          echo "Action: ${{ github.event.action }}"
           echo "Trigger Commit: ${{ github.sha }}"
           echo ""
 
@@ -64,12 +66,14 @@
           echo "SMART COMMIT DETECTION REPORT" > $ERROR_REPORT
           echo "Generated: $(date)" >> $ERROR_REPORT
           echo "Event: ${{ github.event_name }}" >> $ERROR_REPORT
+          echo "Action: ${{ github.event.action }}" >> $ERROR_REPORT
           echo "Trigger Commit: ${{ github.sha }}" >> $ERROR_REPORT
           echo "=============================================" >> $ERROR_REPORT
 
           echo "## 🔍 Smart User Commit Detection" >> $GITHUB_STEP_SUMMARY
           echo "**Strategy:** Find the last real user commit with file changes" >> $GITHUB_STEP_SUMMARY
           echo "**Event:** ${{ github.event_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Action:** ${{ github.event.action }}" >> $GITHUB_STEP_SUMMARY
           echo "**Trigger Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
@@ -85,75 +89,97 @@
             echo "PR Base: $BASE_SHA" | tee -a $ERROR_REPORT
             echo "PR Head: $HEAD_SHA" | tee -a $ERROR_REPORT
             echo "Current commit: ${{ github.sha }}" | tee -a $ERROR_REPORT
+            echo "PR Action: ${{ github.event.action }}" | tee -a $ERROR_REPORT
             echo "" | tee -a $ERROR_REPORT
 
-            echo "Strategy 1: Checking current commit ${{ github.sha }}" | tee -a $ERROR_REPORT
-            CURRENT_FILES=$(git diff-tree --no-commit-id --name-only -r ${{ github.sha }} 2>/dev/null || true)
+            # For reopened PRs, analyze all commits in the PR
+            if [ "${{ github.event.action }}" = "reopened" ]; then
+              echo "PR REOPENED - Analyzing all commits in PR" | tee -a $ERROR_REPORT
 
-            if [ -n "$CURRENT_FILES" ]; then
-              echo "✅ Found files in current commit!" | tee -a $ERROR_REPORT
-              echo "$CURRENT_FILES" | tee -a $ERROR_REPORT
-              DETECTED_COMMIT="${{ github.sha }}"
-              DETECTION_METHOD="Current commit"
+              # Get all files from the PR
+              ALL_PR_FILES=$(git diff --name-only $BASE_SHA..$HEAD_SHA 2>/dev/null || true)
+              if [ -n "$ALL_PR_FILES" ]; then
+                echo "✅ Found files in reopened PR!" | tee -a $ERROR_REPORT
+                echo "$ALL_PR_FILES" | tee -a $ERROR_REPORT
+                DETECTED_COMMIT="PR Head ($HEAD_SHA)"
+                DETECTION_METHOD="Reopened PR analysis"
 
-              for file in $CURRENT_FILES; do
-                if [ -f "$file" ] && [ -n "$file" ]; then
-                  FINAL_FILES="$FINAL_FILES $file"
-                fi
-              done
-            else
-              echo "❌ No files in current commit, trying other strategies..." | tee -a $ERROR_REPORT
-
-              echo "Strategy 2: Finding last non-merge commit with files in PR" | tee -a $ERROR_REPORT
-
-              PR_COMMITS=$(git log --oneline $BASE_SHA..$HEAD_SHA --no-merges --pretty=format:"%H" 2>/dev/null || true)
-
-              if [ -n "$PR_COMMITS" ]; then
-                echo "Found non-merge commits in PR:" | tee -a $ERROR_REPORT
-                echo "$PR_COMMITS" | tee -a $ERROR_REPORT
-                echo "" | tee -a $ERROR_REPORT
-
-                for commit in $PR_COMMITS; do
-                  echo "  Checking commit: $commit" | tee -a $ERROR_REPORT
-                  COMMIT_FILES=$(git diff-tree --no-commit-id --name-only -r $commit 2>/dev/null || true)
-
-                  if [ -n "$COMMIT_FILES" ]; then
-                    echo "  ✅ Found files in commit $commit!" | tee -a $ERROR_REPORT
-                    echo "$COMMIT_FILES" | sed 's/^/    /' | tee -a $ERROR_REPORT
-
-                    DETECTED_COMMIT="$commit"
-                    DETECTION_METHOD="Last non-merge commit with files"
-
-                    for file in $COMMIT_FILES; do
-                      if [ -f "$file" ] && [ -n "$file" ]; then
-                        if ! echo "$FINAL_FILES" | grep -q "$file"; then
-                          FINAL_FILES="$FINAL_FILES $file"
-                        fi
-                      fi
-                    done
-                    break
-                  else
-                    echo "  ❌ No files in commit $commit" | tee -a $ERROR_REPORT
+                for file in $ALL_PR_FILES; do
+                  if [ -f "$file" ] && [ -n "$file" ]; then
+                    FINAL_FILES="$FINAL_FILES $file"
                   fi
                 done
               fi
+            else
+              # Original logic for other PR events
+              echo "Strategy 1: Checking current commit ${{ github.sha }}" | tee -a $ERROR_REPORT
+              CURRENT_FILES=$(git diff-tree --no-commit-id --name-only -r ${{ github.sha }} 2>/dev/null || true)
 
-              if [ -z "$FINAL_FILES" ]; then
-                echo "Strategy 3: Getting ALL files from PR range (last resort)" | tee -a $ERROR_REPORT
-                ALL_PR_FILES=$(git diff --name-only $BASE_SHA..$HEAD_SHA 2>/dev/null || true)
+              if [ -n "$CURRENT_FILES" ]; then
+                echo "✅ Found files in current commit!" | tee -a $ERROR_REPORT
+                echo "$CURRENT_FILES" | tee -a $ERROR_REPORT
+                DETECTED_COMMIT="${{ github.sha }}"
+                DETECTION_METHOD="Current commit"
 
-                if [ -n "$ALL_PR_FILES" ]; then
-                  echo "Found files in entire PR range:" | tee -a $ERROR_REPORT
-                  echo "$ALL_PR_FILES" | tee -a $ERROR_REPORT
+                for file in $CURRENT_FILES; do
+                  if [ -f "$file" ] && [ -n "$file" ]; then
+                    FINAL_FILES="$FINAL_FILES $file"
+                  fi
+                done
+              else
+                echo "❌ No files in current commit, trying other strategies..." | tee -a $ERROR_REPORT
 
-                  DETECTED_COMMIT="PR Range ($BASE_SHA..$HEAD_SHA)"
-                  DETECTION_METHOD="Entire PR range (fallback)"
+                echo "Strategy 2: Finding last non-merge commit with files in PR" | tee -a $ERROR_REPORT
 
-                  for file in $ALL_PR_FILES; do
-                    if [ -f "$file" ] && [ -n "$file" ]; then
-                      FINAL_FILES="$FINAL_FILES $file"
+                PR_COMMITS=$(git log --oneline $BASE_SHA..$HEAD_SHA --no-merges --pretty=format:"%H" 2>/dev/null || true)
+
+                if [ -n "$PR_COMMITS" ]; then
+                  echo "Found non-merge commits in PR:" | tee -a $ERROR_REPORT
+                  echo "$PR_COMMITS" | tee -a $ERROR_REPORT
+                  echo "" | tee -a $ERROR_REPORT
+
+                  for commit in $PR_COMMITS; do
+                    echo "  Checking commit: $commit" | tee -a $ERROR_REPORT
+                    COMMIT_FILES=$(git diff-tree --no-commit-id --name-only -r $commit 2>/dev/null || true)
+
+                    if [ -n "$COMMIT_FILES" ]; then
+                      echo "  ✅ Found files in commit $commit!" | tee -a $ERROR_REPORT
+                      echo "$COMMIT_FILES" | sed 's/^/    /' | tee -a $ERROR_REPORT
+
+                      DETECTED_COMMIT="$commit"
+                      DETECTION_METHOD="Last non-merge commit with files"
+
+                      for file in $COMMIT_FILES; do
+                        if [ -f "$file" ] && [ -n "$file" ]; then
+                          if ! echo "$FINAL_FILES" | grep -q "$file"; then
+                            FINAL_FILES="$FINAL_FILES $file"
+                          fi
+                        fi
+                      done
+                      break
+                    else
+                      echo "  ❌ No files in commit $commit" | tee -a $ERROR_REPORT
                     fi
                   done
+                fi
+
+                if [ -z "$FINAL_FILES" ]; then
+                  echo "Strategy 3: Getting ALL files from PR range (last resort)" | tee -a $ERROR_REPORT
+                  ALL_PR_FILES=$(git diff --name-only $BASE_SHA..$HEAD_SHA 2>/dev/null || true)
+
+                  if [ -n "$ALL_PR_FILES" ]; then
+                    echo "Found files in entire PR range:" | tee -a $ERROR_REPORT
+                    echo "$ALL_PR_FILES" | tee -a $ERROR_REPORT
+
+                    DETECTED_COMMIT="PR Range ($BASE_SHA..$HEAD_SHA)"
+                    DETECTION_METHOD="Entire PR range (fallback)"
+
+                    for file in $ALL_PR_FILES; do
+                      if [ -f "$file" ] && [ -n "$file" ]; then
+                        FINAL_FILES="$FINAL_FILES $file"
+                      fi
+                    done
+                  fi
                 fi
               fi
             fi
@@ -845,14 +871,23 @@
             STATUS_TEXT="FAILED"
           fi
 
+          # Agregar información del evento para debugging
+          EVENT_INFO=""
+          if [ "${{ github.event.action }}" = "reopened" ]; then
+            EVENT_INFO="🔄 **PR Reopened** - Running full validation"
+          fi
+
           # Crear el comentario
           cat > $COMMENT_FILE << EOF
   ## $STATUS_EMOJI AgroMarin Code Quality Report
+
+  $EVENT_INFO
 
   **Pipeline Status:** $STATUS_TEXT
   **Files Analyzed:** $FILE_COUNT
   **Commit:** \`$DETECTED_COMMIT\`
   **Modules Validated:** $MODULES_VALIDATED
+  **Event:** ${{ github.event_name }} (${{ github.event.action }})
   **Timestamp:** $(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
   ### 📊 Validation Results
