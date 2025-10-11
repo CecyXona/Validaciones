@@ -568,19 +568,18 @@
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "Building PR comment content for Python validation..."
             
-            cat > pr_comment_python.md << 'EOF'
-## 🐍 Python Validation Results
-
-### 📊 Detection Summary
-- **Event:** ${{ github.event_name }}
-- **Detected Commit:** `${{ env.DETECTED_COMMIT }}`
-- **Files Analyzed:** ${{ env.FILE_COUNT }} total (${{ env.PYTHON_FILES }} Python files)
-
-### 🚀 Python Tools Validation (8 tools)
-
-| # | Tool | Status | Details |
-|---|------|--------|---------|
-EOF
+            # Create the header with proper variable substitution
+            echo "## 🐍 Python Validation Results" > pr_comment_python.md
+            echo "" >> pr_comment_python.md
+            echo "### 📊 Detection Summary" >> pr_comment_python.md
+            echo "- **Event:** ${{ github.event_name }}" >> pr_comment_python.md
+            echo "- **Detected Commit:** \`${{ env.DETECTED_COMMIT }}\`" >> pr_comment_python.md
+            echo "- **Files Analyzed:** ${{ env.FILE_COUNT }} total (${{ env.PYTHON_FILES }} Python files)" >> pr_comment_python.md
+            echo "" >> pr_comment_python.md
+            echo "### 🚀 Python Tools Validation (8 tools)" >> pr_comment_python.md
+            echo "" >> pr_comment_python.md
+            echo "| # | Tool | Status | Details |" >> pr_comment_python.md
+            echo "|---|------|--------|---------|" >> pr_comment_python.md
 
             # Add each tool result
             echo "| 1 | **Autoflake Cleaner** | ${{ env.AUTOFLAKE_STATUS }} | Remove unused imports/variables |" >> pr_comment_python.md
@@ -605,14 +604,15 @@ EOF
               echo "" >> pr_comment_python.md
               echo "### 🛠️ Quick Fix Commands:" >> pr_comment_python.md
               echo "\`\`\`bash" >> pr_comment_python.md
-              if [ -n "${{ env.PYTHON_FILES_LIST }}" ]; then
+              PYTHON_FILES_LIST="${{ env.PYTHON_FILES_LIST }}"
+              if [ -n "$PYTHON_FILES_LIST" ]; then
                 echo "# Step 1: Clean and modernize" >> pr_comment_python.md
-                echo "autoflake --remove-all-unused-imports --remove-unused-variables --in-place ${{ env.PYTHON_FILES_LIST }}" >> pr_comment_python.md
-                echo "pyupgrade --py38-plus ${{ env.PYTHON_FILES_LIST }}" >> pr_comment_python.md
+                echo "autoflake --remove-all-unused-imports --remove-unused-variables --in-place $PYTHON_FILES_LIST" >> pr_comment_python.md
+                echo "pyupgrade --py38-plus $PYTHON_FILES_LIST" >> pr_comment_python.md
                 echo "" >> pr_comment_python.md
                 echo "# Step 2: Format and organize" >> pr_comment_python.md
-                echo "black ${{ env.PYTHON_FILES_LIST }}" >> pr_comment_python.md
-                echo "isort ${{ env.PYTHON_FILES_LIST }}" >> pr_comment_python.md
+                echo "black $PYTHON_FILES_LIST" >> pr_comment_python.md
+                echo "isort $PYTHON_FILES_LIST" >> pr_comment_python.md
               fi
               echo "" >> pr_comment_python.md
               echo "git add ." >> pr_comment_python.md
@@ -1011,11 +1011,9 @@ EOF
             echo "Building final PR comment content..."
             
             # Create the final comment content file
-            cat > pr_comment_final.md << 'EOF'
-## 🔧 Pre-commit-vauxoo Validation Results
-
-### 📦 Modules Detected
-EOF
+            echo "## 🔧 Pre-commit-vauxoo Validation Results" > pr_comment_final.md
+            echo "" >> pr_comment_final.md
+            echo "### 📦 Modules Detected" >> pr_comment_final.md
             if [ -n "$MODULES_TO_CHECK" ]; then
               for module in $MODULES_TO_CHECK; do
                 echo "- **$module**" >> pr_comment_final.md
