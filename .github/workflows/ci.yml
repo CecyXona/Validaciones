@@ -751,228 +751,101 @@
           echo -e "$PRECOMMIT_VAUXOO_DETAILED_ERRORS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
-      - name: Comment PR with detailed validation results
+      - name: Comment PR with validation results
         if: github.event_name == 'pull_request' && always()
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const pythonSuccess = process.env.PYTHON_VALIDATION_SUCCESS === 'true';
-            const precommitSuccess = process.env.PRECOMMIT_VAUXOO_SUCCESS !== 'false';
-            const fileCount = process.env.FILE_COUNT || '0';
-            const detectedCommit = process.env.DETECTED_COMMIT || 'Unknown';
-            const modulesValidated = process.env.MODULES_VALIDATED || 'None';
+        run: |
+          # Crear archivo con el script de comentario
+          cat << 'SCRIPT_EOF' > comment_script.js
+          const { execSync } = require('child_process');
 
-            const toolStates = {
-              autoflake: {
-                executed: process.env.AUTOFLAKE_EXECUTED === 'true',
-                status: process.env.AUTOFLAKE_STATUS || 'SKIPPED',
-                errors: process.env.AUTOFLAKE_ERRORS || ''
-              },
-              pyupgrade: {
-                executed: process.env.PYUPGRADE_EXECUTED === 'true',
-                status: process.env.PYUPGRADE_STATUS || 'SKIPPED',
-                errors: process.env.PYUPGRADE_ERRORS || ''
-              },
-              black: {
-                executed: process.env.BLACK_EXECUTED === 'true',
-                status: process.env.BLACK_STATUS || 'SKIPPED',
-                errors: process.env.BLACK_ERRORS || ''
-              },
-              isort: {
-                executed: process.env.ISORT_EXECUTED === 'true',
-                status: process.env.ISORT_STATUS || 'SKIPPED',
-                errors: process.env.ISORT_ERRORS || ''
-              },
-              flake8: {
-                executed: process.env.FLAKE8_EXECUTED === 'true',
-                status: process.env.FLAKE8_STATUS || 'SKIPPED',
-                errors: process.env.FLAKE8_ERRORS || ''
-              },
-              flake8_bugbear: {
-                executed: process.env.FLAKE8_BUGBEAR_EXECUTED === 'true',
-                status: process.env.FLAKE8_BUGBEAR_STATUS || 'SKIPPED',
-                errors: process.env.FLAKE8_BUGBEAR_ERRORS || ''
-              },
-              bandit: {
-                executed: process.env.BANDIT_EXECUTED === 'true',
-                status: process.env.BANDIT_STATUS || 'SKIPPED',
-                errors: process.env.BANDIT_ERRORS || ''
-              },
-              pylint: {
-                executed: process.env.PYLINT_EXECUTED === 'true',
-                status: process.env.PYLINT_STATUS || 'SKIPPED',
-                errors: process.env.PYLINT_ERRORS || ''
-              },
-              precommit_vauxoo: {
-                executed: process.env.PRECOMMIT_VAUXOO_EXECUTED === 'true',
-                status: process.env.PRECOMMIT_VAUXOO_STATUS || 'PENDING',
-                detailed_errors: process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS || ''
-              },
-              autofix: { status: process.env.AUTOFIX_CHECKS_STATUS || 'PENDING' },
-              mandatory: { status: process.env.MANDATORY_CHECKS_STATUS || 'PENDING' },
-              optional: { status: process.env.OPTIONAL_CHECKS_STATUS || 'PENDING' }
-            };
+          const pythonSuccess = process.env.PYTHON_VALIDATION_SUCCESS === 'true';
+          const precommitSuccess = process.env.PRECOMMIT_VAUXOO_SUCCESS !== 'false';
+          const fileCount = process.env.FILE_COUNT || '0';
+          const detectedCommit = process.env.DETECTED_COMMIT || 'Unknown';
+          const modulesValidated = process.env.MODULES_VALIDATED || 'None';
 
-            const overallSuccess = pythonSuccess && precommitSuccess;
-            const hasErrors = !overallSuccess;
+          const overallSuccess = pythonSuccess && precommitSuccess;
+          const statusEmoji = overallSuccess ? '✅' : '❌';
+          const statusText = overallSuccess ? 'PASSED' : 'FAILED';
 
-            const statusEmoji = overallSuccess ? '✅' : '❌';
-            const statusText = overallSuccess ? 'PASSED' : 'FAILED';
+          let comment = `## ${statusEmoji} AgroMarin Code Quality Report\n\n`;
+          comment += `**Pipeline Status:** ${statusText}\n`;
+          comment += `**Files Analyzed:** ${fileCount}\n`;
+          comment += `**Commit:** \`${detectedCommit}\`\n`;
+          comment += `**Modules Validated:** ${modulesValidated}\n`;
+          comment += `**Timestamp:** ${new Date().toISOString()}\n\n`;
 
-            const executedTools = Object.values(toolStates).filter(tool => tool.executed).length;
-            const failedTools = Object.values(toolStates).filter(tool => tool.status && tool.status.includes('❌')).length;
+          comment += `### 📊 Validation Results\n\n`;
+          comment += `| Tool | Status |\n`;
+          comment += `|------|--------|\n`;
+          comment += `| Autoflake Cleaner | ${process.env.AUTOFLAKE_STATUS || 'SKIPPED'} |\n`;
+          comment += `| Pyupgrade Modernizer | ${process.env.PYUPGRADE_STATUS || 'SKIPPED'} |\n`;
+          comment += `| Black Formatter | ${process.env.BLACK_STATUS || 'SKIPPED'} |\n`;
+          comment += `| isort Organizer | ${process.env.ISORT_STATUS || 'SKIPPED'} |\n`;
+          comment += `| Flake8 Linter | ${process.env.FLAKE8_STATUS || 'SKIPPED'} |\n`;
+          comment += `| Flake8-Bugbear | ${process.env.FLAKE8_BUGBEAR_STATUS || 'SKIPPED'} |\n`;
+          comment += `| Bandit Security | ${process.env.BANDIT_STATUS || 'SKIPPED'} |\n`;
+          comment += `| Pylint-Odoo | ${process.env.PYLINT_STATUS || 'SKIPPED'} |\n`;
+          comment += `| Pre-commit-vauxoo | ${process.env.PRECOMMIT_VAUXOO_STATUS || 'PENDING'} |\n`;
+          comment += `| └─ Autofix checks | ${process.env.AUTOFIX_CHECKS_STATUS || 'PENDING'} |\n`;
+          comment += `| └─ Mandatory checks | ${process.env.MANDATORY_CHECKS_STATUS || 'PENDING'} |\n`;
+          comment += `| └─ Optional checks | ${process.env.OPTIONAL_CHECKS_STATUS || 'PENDING'} |\n\n`;
 
-            let comment = `## ${statusEmoji} **AgroMarin Code Quality Report**\n\n`;
+          if (!overallSuccess) {
+            comment += `### 🛠️ Quick Fix Commands\n\n`;
+            comment += `\`\`\`bash\n`;
+            comment += `cd /path/to/your/project\n\n`;
 
-            comment += `**Pipeline Status:** ${statusText}\n`;
-            comment += `**Files Analyzed:** ${fileCount}\n`;
-            comment += `**Commit:** \`${detectedCommit}\`\n`;
-            comment += `**Modules Validated:** ${modulesValidated}\n`;
-            comment += `**Tools Executed:** ${executedTools}/12\n`;
-            if (failedTools > 0) {
-              comment += `**Failed Tools:** ${failedTools}\n`;
+            if (process.env.AUTOFLAKE_STATUS && process.env.AUTOFLAKE_STATUS.includes('❌')) {
+              comment += `autoflake --remove-all-unused-imports --remove-unused-variables --in-place **/*.py\n`;
             }
-            comment += `**Timestamp:** ${new Date().toISOString()}\n\n`;
-
-            comment += `### 📊 **Validation Results**\n\n`;
-            comment += `| # | Tool | Status | Action Required |\n`;
-            comment += `|---|------|--------|----------------|\n`;
-            comment += `| 1 | **Autoflake Cleaner** | ${toolStates.autoflake.status} | ${toolStates.autoflake.status.includes('❌') ? 'Fix unused imports' : '-'} |\n`;
-            comment += `| 2 | **Pyupgrade Modernizer** | ${toolStates.pyupgrade.status} | ${toolStates.pyupgrade.status.includes('❌') ? 'Update Python syntax' : '-'} |\n`;
-            comment += `| 3 | **Black Formatter** | ${toolStates.black.status} | ${toolStates.black.status.includes('❌') ? 'Format code' : '-'} |\n`;
-            comment += `| 4 | **isort Organizer** | ${toolStates.isort.status} | ${toolStates.isort.status.includes('❌') ? 'Organize imports' : '-'} |\n`;
-            comment += `| 5 | **Flake8 Basic Linter** | ${toolStates.flake8.status} | ${toolStates.flake8.status.includes('❌') ? 'Fix linting errors' : '-'} |\n`;
-            comment += `| 6 | **Flake8-Bugbear Advanced** | ${toolStates.flake8_bugbear.status} | ${toolStates.flake8_bugbear.status.includes('❌') ? 'Fix advanced issues' : '-'}
-  |\n`;
-            comment += `| 7 | **Bandit Security** | ${toolStates.bandit.status} | ${toolStates.bandit.status.includes('❌') ? 'Fix security issues' : '-'} |\n`;
-            comment += `| 8 | **Pylint-Odoo Checker** | ${toolStates.pylint.status} | ${toolStates.pylint.status.includes('❌') ? 'Fix Odoo issues' : '-'} |\n`;
-            comment += `| 9 | **Pre-commit-vauxoo** | ${toolStates.precommit_vauxoo.status} | ${toolStates.precommit_vauxoo.status.includes('❌') ? 'See details below' : '-'} |\n`;
-            comment += `| 9a | └─ **Autofix checks** | ${toolStates.autofix.status} | ${toolStates.autofix.status.includes('❌') ? 'Run autofix' : '-'} |\n`;
-            comment += `| 9b | └─ **Mandatory checks** | ${toolStates.mandatory.status} | ${toolStates.mandatory.status.includes('❌') ? 'Fix critical issues' : '-'} |\n`;
-            comment += `| 9c | └─ **Optional checks** | ${toolStates.optional.status} | ${toolStates.optional.status.includes('❌') ? 'Consider improvements' : '-'} |\n`;
-            comment += `\n`;
-
-            if (hasErrors) {
-              let hasSpecificErrors = false;
-              Object.keys(toolStates).forEach(tool => {
-                if (toolStates[tool].errors && toolStates[tool].errors.trim() && toolStates[tool].status.includes('❌')) {
-                  if (!hasSpecificErrors) {
-                    comment += `### 🐍 **Python Validation Errors**\n\n`;
-                    hasSpecificErrors = true;
-                  }
-
-                  const toolName = tool.charAt(0).toUpperCase() + tool.slice(1).replace('_', '-');
-                  comment += `<details>\n<summary><b>${toolName} Issues</b></summary>\n\n`;
-                  comment += `\`\`\`\n${toolStates[tool].errors}\`\`\`\n`;
-                  comment += `</details>\n\n`;
-                }
-              });
-
-              if (toolStates.precommit_vauxoo.detailed_errors && toolStates.precommit_vauxoo.detailed_errors.trim()) {
-                comment += `### 🔧 **Pre-commit-vauxoo Detailed Report**\n\n`;
-                comment += toolStates.precommit_vauxoo.detailed_errors;
-                comment += `\n`;
-              }
-
-              comment += `### 🛠️ **Quick Fix Commands**\n\n`;
-              comment += `\`\`\`bash\n`;
-              comment += `# Navigate to your project directory\n`;
-              comment += `cd /path/to/your/project\n\n`;
-
-              let hasAutoFixes = false;
-              if (toolStates.autoflake.status.includes('❌')) {
-                comment += `# Fix unused imports and variables\n`;
-                comment += `autoflake --remove-all-unused-imports --remove-unused-variables --in-place **/*.py\n`;
-                hasAutoFixes = true;
-              }
-              if (toolStates.pyupgrade.status.includes('❌')) {
-                comment += `# Modernize Python syntax\n`;
-                comment += `pyupgrade --py38-plus **/*.py\n`;
-                hasAutoFixes = true;
-              }
-              if (toolStates.black.status.includes('❌')) {
-                comment += `# Format code with Black\n`;
-                comment += `black **/*.py\n`;
-                hasAutoFixes = true;
-              }
-              if (toolStates.isort.status.includes('❌')) {
-                comment += `# Organize imports\n`;
-                comment += `isort **/*.py\n`;
-                hasAutoFixes = true;
-              }
-
-              if (hasAutoFixes) {
-                comment += `\n`;
-              }
-
-              if (toolStates.precommit_vauxoo.status.includes('❌')) {
-                comment += `# Run pre-commit-vauxoo for each module\n`;
-                const modules = modulesValidated.split(' ').filter(m => m.trim());
-                modules.forEach(module => {
-                  comment += `pre-commit-vauxoo -t all -p ${module.trim()}\n`;
-                });
-                comment += `\n`;
-              }
-              
-              comment += `# Commit your fixes\n`;
-              comment += `git add .\n`;
-              comment += `git commit -m "fix: address code quality issues"\n`;
-              comment += `git push\n`;
-              comment += `\`\`\`\n\n`;
-              
-              comment += `### 📚 **Helpful Resources**\n\n`;
-              comment += `- 🔧 [Pre-commit-vauxoo Documentation](https://github.com/Vauxoo/pre-commit-vauxoo)\n`;
-              comment += `- 🐍 [Python Code Quality Guide](https://docs.python.org/3/tutorial/)\n`;
-              comment += `- 🎯 [Odoo Development Guidelines](https://www.odoo.com/documentation/18.0/developer/)\n`;
-              comment += `- 📋 [AgroMarin Coding Standards](./CLAUDE.md)\n\n`;
-              
-              comment += `### ⚠️ **Next Steps**\n\n`;
-              comment += `1. **Fix the issues** using the commands above\n`;
-              comment += `2. **Review detailed errors** in the expandable sections\n`;
-              comment += `3. **Commit and push** your changes\n`;
-              comment += `4. **Wait for re-validation** - this comment will be updated automatically\n`;
-              comment += `5. **Check the "Checks" tab** for full logs if needed\n\n`;
-            } else {
-              comment += `### 🎉 **Congratulations!**\n\n`;
-              comment += `All code quality checks have passed! Your code meets AgroMarin's high standards.\n\n`;
-              comment += `**What's next?**\n`;
-              comment += `- ✅ Your PR is ready for review\n`;
-              comment += `- 🚀 Ready for merge once approved\n`;
-              comment += `- 🏆 Great job maintaining code quality!\n\n`;
+            if (process.env.PYUPGRADE_STATUS && process.env.PYUPGRADE_STATUS.includes('❌')) {
+              comment += `pyupgrade --py38-plus **/*.py\n`;
             }
-
-            comment += `---\n`;
-            comment += `🤖 *Automated by AgroMarin CI/CD Pipeline v16.0.0*\n`;
-            comment += `📊 *Generated at ${new Date().toLocaleString('es-MX', { timeZone: 'America/Mexico_City' })} (Mexico Time)*`;
-
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
-
-            const botComment = comments.find(comment =>
-              comment.user.type === 'Bot' &&
-              comment.body.includes('AgroMarin Code Quality Report')
-            );
-
-            if (botComment) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: botComment.id,
-                body: comment
-              });
-              console.log('✅ Updated existing PR comment');
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body: comment
-              });
-              console.log('✅ Created new PR comment');
+            if (process.env.BLACK_STATUS && process.env.BLACK_STATUS.includes('❌')) {
+              comment += `black **/*.py\n`;
             }
+            if (process.env.ISORT_STATUS && process.env.ISORT_STATUS.includes('❌')) {
+              comment += `isort **/*.py\n`;
+            }
+            if (process.env.PRECOMMIT_VAUXOO_STATUS && process.env.PRECOMMIT_VAUXOO_STATUS.includes('❌')) {
+              const modules = modulesValidated.split(' ').filter(m => m.trim());
+              modules.forEach(module => {
+                comment += `pre-commit-vauxoo -t all -p ${module.trim()}\n`;
+              });
+            }
+            
+            comment += `git add .\n`;
+            comment += `git commit -m "fix: address code quality issues"\n`;
+            comment += `git push\n`;
+            comment += `\`\`\`\n\n`;
+
+            if (process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS) {
+              comment += `### 🔧 Pre-commit-vauxoo Details\n\n`;
+              comment += process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS;
+              comment += `\n`;
+            }
+          } else {
+            comment += `### 🎉 Congratulations!\n\n`;
+            comment += `All code quality checks have passed! Your code meets AgroMarin's high standards.\n\n`;
+          }
+
+          comment += `---\n`;
+          comment += `🤖 *Automated by AgroMarin CI/CD Pipeline v16.0.0*`;
+
+          console.log(JSON.stringify(comment));
+          SCRIPT_EOF
+
+          # Ejecutar el script y guardar el comentario
+          COMMENT_BODY=$(node comment_script.js)
+
+          # Usar GitHub CLI para comentar en el PR
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "Creating PR comment..."
+            echo "$COMMENT_BODY" | gh pr comment ${{ github.event.pull_request.number }} --body-file -
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload error report
         if: failure()
