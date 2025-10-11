@@ -1,4 +1,3 @@
-
   name: CI/CD Pipeline JEM - Enhanced
 
   on:
@@ -9,10 +8,6 @@
   jobs:
     pre-commit-validation:
       runs-on: ubuntu-latest
-      permissions:
-        contents: read
-        pull-requests: write
-        checks: write
 
       steps:
       - name: Checkout code
@@ -281,7 +276,7 @@
           OVERALL_SUCCESS=true
           WARNINGS_FOUND=false
 
-          # Initialize validation tracking for all 9 tools (including pre-commit-vauxoo)
+          # Initialize validation tracking for all 12 tools (8 Python + pre-commit-vauxoo with 3 subcategories)
           AUTOFLAKE_EXECUTED=false
           AUTOFLAKE_STATUS="SKIPPED"
           PYUPGRADE_EXECUTED=false
@@ -680,13 +675,13 @@
           echo "PRECOMMIT_VAUXOO_EXECUTED=$PRECOMMIT_VAUXOO_EXECUTED" >> $GITHUB_ENV
           echo "PRECOMMIT_VAUXOO_STATUS=$PRECOMMIT_VAUXOO_STATUS" >> $GITHUB_ENV
 
-          # ENHANCED VALIDATION EXECUTION SUMMARY
+          # ENHANCED VALIDATION EXECUTION SUMMARY (12 TOOLS)
           echo ""
           echo "================================================="
           echo "        ENHANCED VALIDATION SUMMARY"
           echo "================================================="
 
-          # Console output with 9 tools (including pre-commit-vauxoo)
+          # Console output with 12 tools (8 Python + pre-commit-vauxoo breakdown)
           printf "%-25s | %-10s | %-12s\n" "TOOL" "EXECUTED" "STATUS"
           echo "-------------------------------------------------"
           printf "%-25s | %-10s | %-12s\n" "1. Autoflake Cleaner" "$($AUTOFLAKE_EXECUTED && echo 'YES' || echo 'NO')" "$AUTOFLAKE_STATUS"
@@ -698,9 +693,12 @@
           printf "%-25s | %-10s | %-12s\n" "7. Bandit Security" "$($BANDIT_EXECUTED && echo 'YES' || echo 'NO')" "$BANDIT_STATUS"
           printf "%-25s | %-10s | %-12s\n" "8. Pylint-Odoo Checker" "$($PYLINT_EXECUTED && echo 'YES' || echo 'NO')" "$PYLINT_STATUS"
           printf "%-25s | %-10s | %-12s\n" "9. Pre-commit-vauxoo" "$($PRECOMMIT_VAUXOO_EXECUTED && echo 'YES' || echo 'NO')" "$PRECOMMIT_VAUXOO_STATUS"
+          printf "%-25s | %-10s | %-12s\n" "  ├─ Autofix checks" "PENDING" "PENDING"
+          printf "%-25s | %-10s | %-12s\n" "  ├─ Mandatory checks" "PENDING" "PENDING"
+          printf "%-25s | %-10s | %-12s\n" "  └─ Optional checks" "PENDING" "PENDING"
           echo "================================================="
 
-          # GitHub Step Summary - Enhanced Validation Checklist
+          # GitHub Step Summary - Enhanced Validation Checklist (12 TOOLS)
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "---" >> $GITHUB_STEP_SUMMARY
           echo "## 🚀 **Enhanced Python Validation Checklist**" >> $GITHUB_STEP_SUMMARY
@@ -716,6 +714,9 @@
           echo "| 7 | **Bandit Security** | $($BANDIT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $BANDIT_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "| 8 | **Pylint-Odoo Checker** | $($PYLINT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PYLINT_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "| 9 | **Pre-commit-vauxoo** | $($PRECOMMIT_VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PRECOMMIT_VAUXOO_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9a | └─ **Autofix checks** | ⏳ PENDING | PENDING |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9b | └─ **Mandatory checks** | ⏳ PENDING | PENDING |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9c | └─ **Optional checks** | ⏳ PENDING | PENDING |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           # FINAL RESULTS (NO EXIT - let pre-commit-vauxoo run)
@@ -777,6 +778,11 @@
           PRECOMMIT_VAUXOO_SUCCESS=true
           PRECOMMIT_VAUXOO_OUTPUT=""
 
+          # Initialize pre-commit-vauxoo specific tracking
+          AUTOFIX_CHECKS_STATUS="PENDING"
+          MANDATORY_CHECKS_STATUS="PENDING"
+          OPTIONAL_CHECKS_STATUS="PENDING"
+
           # Create a temporary directory for module validation
           TEMP_DIR=$(mktemp -d)
           echo "Using temporary directory: $TEMP_DIR"
@@ -806,6 +812,10 @@
           if [ -z "$MODULES_TO_CHECK" ]; then
             echo "No Odoo modules detected in changed files"
             PRECOMMIT_VAUXOO_STATUS="⏭️ SKIPPED"
+            AUTOFIX_CHECKS_STATUS="⏭️ SKIPPED"
+            MANDATORY_CHECKS_STATUS="⏭️ SKIPPED"
+            OPTIONAL_CHECKS_STATUS="⏭️ SKIPPED"
+
             echo "### ℹ️ No Odoo Modules" >> $GITHUB_STEP_SUMMARY
             echo "No Odoo modules detected in changed files for pre-commit-vauxoo validation" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
@@ -817,26 +827,22 @@
             echo "### 🔧 Pre-commit-vauxoo Validation" >> $GITHUB_STEP_SUMMARY
             echo "**Modules detected:** $MODULES_TO_CHECK" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "**Pre-commit-vauxoo includes the following validations:**" >> $GITHUB_STEP_SUMMARY
-            echo "- 🐍 **Python linting** (pylint-odoo, flake8)" >> $GITHUB_STEP_SUMMARY
-            echo "- 📝 **Code formatting** (black, isort)" >> $GITHUB_STEP_SUMMARY
-            echo "- 🔒 **Security checks** (bandit)" >> $GITHUB_STEP_SUMMARY
-            echo "- 📋 **Manifest validation** (__manifest__.py structure)" >> $GITHUB_STEP_SUMMARY
-            echo "- 🏗️ **Odoo structure** (module organization)" >> $GITHUB_STEP_SUMMARY
-            echo "- 📄 **XML validation** (views, data files)" >> $GITHUB_STEP_SUMMARY
-            echo "- 🌐 **Translation checks** (.po files)" >> $GITHUB_STEP_SUMMARY
-            echo "- 📚 **Documentation** (README, help texts)" >> $GITHUB_STEP_SUMMARY
-            echo "- 🔧 **Dependencies** (proper imports, requirements)" >> $GITHUB_STEP_SUMMARY
-            echo "- ✅ **Odoo conventions** (naming, patterns)" >> $GITHUB_STEP_SUMMARY
+            echo "**Pre-commit-vauxoo performs 3 types of checks:**" >> $GITHUB_STEP_SUMMARY
+            echo "- 🔧 **Autofix checks** - Automatic formatting and style fixes" >> $GITHUB_STEP_SUMMARY
+            echo "- ⚠️ **Mandatory checks** - Critical quality and compliance rules" >> $GITHUB_STEP_SUMMARY
+            echo "- 📋 **Optional checks** - Additional best practices and recommendations" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
+
+            # Initialize check status
+            OVERALL_AUTOFIX_SUCCESS=true
+            OVERALL_MANDATORY_SUCCESS=true
+            OVERALL_OPTIONAL_SUCCESS=true
 
             # Run pre-commit-vauxoo for each detected module
             for module in $MODULES_TO_CHECK; do
               echo "--- Validating module: $module ---"
               echo "🔍 Running comprehensive Odoo validation suite..."
-              echo "   This includes: pylint-odoo, flake8, black, isort, bandit,"
-              echo "   manifest validation, XML checks, translation validation,"
-              echo "   and Odoo-specific conventions."
+              echo "   This includes: Autofix checks, Mandatory checks, Optional checks"
               echo ""
 
               if [ -d "$module" ]; then
@@ -845,15 +851,10 @@
                 echo ""
 
                 # Show what pre-commit-vauxoo will check
-                echo "🔧 Pre-commit-vauxoo will validate:"
-                echo "   ✓ Python code quality (pylint-odoo specific rules)"
-                echo "   ✓ Code formatting (black, isort)"
-                echo "   ✓ Security issues (bandit)"
-                echo "   ✓ __manifest__.py structure and dependencies"
-                echo "   ✓ XML views and data files syntax"
-                echo "   ✓ Translation files (.po) completeness"
-                echo "   ✓ Odoo module structure and conventions"
-                echo "   ✓ Documentation and help texts"
+                echo "🔧 Pre-commit-vauxoo test categories:"
+                echo "   🔧 Autofix checks: Automatic code formatting and style fixes"
+                echo "   ⚠️  Mandatory checks: Critical quality and compliance validation"
+                echo "   📋 Optional checks: Best practices and recommendations"
                 echo ""
 
                 # Run pre-commit-vauxoo with detailed output
@@ -864,106 +865,120 @@
                 echo "📊 Pre-commit-vauxoo exit code for $module: $MODULE_EXIT_CODE"
                 echo ""
 
-                # Parse and categorize the output
-                PYTHON_ISSUES=""
-                FORMAT_ISSUES=""
-                SECURITY_ISSUES=""
-                MANIFEST_ISSUES=""
-                XML_ISSUES=""
-                TRANSLATION_ISSUES=""
-                STRUCTURE_ISSUES=""
-                OTHER_ISSUES=""
+                # Show the complete output first
+                echo "=== PRE-COMMIT-VAUXOO COMPLETE OUTPUT FOR $module ==="
+                echo "$MODULE_OUTPUT"
+                echo "=== END OF OUTPUT FOR $module ==="
+                echo ""
 
-                # Categorize different types of issues from output
-                if echo "$MODULE_OUTPUT" | grep -q "pylint\|flake8"; then
-                  PYTHON_ISSUES=$(echo "$MODULE_OUTPUT" | grep -E "(pylint|flake8)" || true)
-                fi
-                if echo "$MODULE_OUTPUT" | grep -q "black\|isort"; then
-                  FORMAT_ISSUES=$(echo "$MODULE_OUTPUT" | grep -E "(black|isort)" || true)
-                fi
-                if echo "$MODULE_OUTPUT" | grep -q "bandit"; then
-                  SECURITY_ISSUES=$(echo "$MODULE_OUTPUT" | grep "bandit" || true)
-                fi
-                if echo "$MODULE_OUTPUT" | grep -q "manifest"; then
-                  MANIFEST_ISSUES=$(echo "$MODULE_OUTPUT" | grep -i "manifest" || true)
-                fi
-                if echo "$MODULE_OUTPUT" | grep -q "\.xml\|XML"; then
-                  XML_ISSUES=$(echo "$MODULE_OUTPUT" | grep -i "xml" || true)
-                fi
-                if echo "$MODULE_OUTPUT" | grep -q "\.po\|translation"; then
-                  TRANSLATION_ISSUES=$(echo "$MODULE_OUTPUT" | grep -E "(\.po|translation)" || true)
+                # Parse the test summary from output
+                MODULE_AUTOFIX_STATUS="UNKNOWN"
+                MODULE_MANDATORY_STATUS="UNKNOWN"
+                MODULE_OPTIONAL_STATUS="UNKNOWN"
+
+                # Extract the test summary section
+                if echo "$MODULE_OUTPUT" | grep -q "Tests summary"; then
+                  echo "📋 Parsing test summary for $module..."
+
+                  # Show the actual test summary section
+                  echo "--- EXTRACTED TEST SUMMARY ---"
+                  echo "$MODULE_OUTPUT" | grep -A 10 "Tests summary" | head -10
+                  echo "--- END TEST SUMMARY ---"
+                  echo ""
+
+                  # Check Autofix checks
+                  if echo "$MODULE_OUTPUT" | grep -A 10 "Tests summary" | grep -q "Autofix checks.*Passed"; then
+                    MODULE_AUTOFIX_STATUS="✅ PASSED"
+                    echo "     🔧 Autofix checks: PASSED"
+                  elif echo "$MODULE_OUTPUT" | grep -A 10 "Tests summary" | grep -q "Autofix checks.*Failed"; then
+                    MODULE_AUTOFIX_STATUS="❌ FAILED"
+                    echo "     🔧 Autofix checks: FAILED"
+                    OVERALL_AUTOFIX_SUCCESS=false
+                  else
+                    MODULE_AUTOFIX_STATUS="⚠️ UNKNOWN"
+                    echo "     🔧 Autofix checks: UNKNOWN"
+                  fi
+
+                  # Check Mandatory checks
+                  if echo "$MODULE_OUTPUT" | grep -A 10 "Tests summary" | grep -q "Mandatory checks.*Passed"; then
+                    MODULE_MANDATORY_STATUS="✅ PASSED"
+                    echo "     ⚠️ Mandatory checks: PASSED"
+                  elif echo "$MODULE_OUTPUT" | grep -A 10 "Tests summary" | grep -q "Mandatory checks.*Failed"; then
+                    MODULE_MANDATORY_STATUS="❌ FAILED"
+                    echo "     ⚠️ Mandatory checks: FAILED"
+                    OVERALL_MANDATORY_SUCCESS=false
+                  else
+                    MODULE_MANDATORY_STATUS="⚠️ UNKNOWN"
+                    echo "     ⚠️ Mandatory checks: UNKNOWN"
+                  fi
+
+                  # Check Optional checks
+                  if echo "$MODULE_OUTPUT" | grep -A 10 "Tests summary" | grep -q "Optional checks.*Passed"; then
+                    MODULE_OPTIONAL_STATUS="✅ PASSED"
+                    echo "     📋 Optional checks: PASSED"
+                  elif echo "$MODULE_OUTPUT" | grep -A 10 "Tests summary" | grep -q "Optional checks.*Failed"; then
+                    MODULE_OPTIONAL_STATUS="❌ FAILED"
+                    echo "     📋 Optional checks: FAILED"
+                    OVERALL_OPTIONAL_SUCCESS=false
+                  else
+                    MODULE_OPTIONAL_STATUS="⚠️ UNKNOWN"
+                    echo "     📋 Optional checks: UNKNOWN"
+                  fi
+
+                else
+                  echo "⚠️ Could not find 'Tests summary' section in output for $module"
+                  echo "Looking for alternative patterns..."
+
+                  # Try alternative parsing patterns
+                  if echo "$MODULE_OUTPUT" | grep -q "Autofix.*Passed\|autofix.*passed"; then
+                    MODULE_AUTOFIX_STATUS="✅ PASSED"
+                  elif echo "$MODULE_OUTPUT" | grep -q "Autofix.*Failed\|autofix.*failed"; then
+                    MODULE_AUTOFIX_STATUS="❌ FAILED"
+                    OVERALL_AUTOFIX_SUCCESS=false
+                  fi
+
+                  if echo "$MODULE_OUTPUT" | grep -q "Mandatory.*Passed\|mandatory.*passed"; then
+                    MODULE_MANDATORY_STATUS="✅ PASSED"
+                  elif echo "$MODULE_OUTPUT" | grep -q "Mandatory.*Failed\|mandatory.*failed"; then
+                    MODULE_MANDATORY_STATUS="❌ FAILED"
+                    OVERALL_MANDATORY_SUCCESS=false
+                  fi
+
+                  if echo "$MODULE_OUTPUT" | grep -q "Optional.*Passed\|optional.*passed"; then
+                    MODULE_OPTIONAL_STATUS="✅ PASSED"
+                  elif echo "$MODULE_OUTPUT" | grep -q "Optional.*Failed\|optional.*failed"; then
+                    MODULE_OPTIONAL_STATUS="❌ FAILED"
+                    OVERALL_OPTIONAL_SUCCESS=false
+                  fi
+
+                  echo "Alternative parsing results:"
+                  echo "     🔧 Autofix checks: $MODULE_AUTOFIX_STATUS"
+                  echo "     ⚠️ Mandatory checks: $MODULE_MANDATORY_STATUS"
+                  echo "     📋 Optional checks: $MODULE_OPTIONAL_STATUS"
                 fi
 
                 if [ $MODULE_EXIT_CODE -eq 0 ]; then
                   echo "  ✅ Pre-commit-vauxoo passed for $module"
                   echo "  🎉 All Odoo quality checks passed!"
-                  echo "     ✓ Python code quality: PASSED"
-                  echo "     ✓ Code formatting: PASSED"
-                  echo "     ✓ Security checks: PASSED"
-                  echo "     ✓ Manifest validation: PASSED"
-                  echo "     ✓ XML validation: PASSED"
-                  echo "     ✓ Translation checks: PASSED"
-                  echo "     ✓ Odoo conventions: PASSED"
 
                   echo "#### ✅ Module: $module" >> $GITHUB_STEP_SUMMARY
                   echo "**🎉 All pre-commit-vauxoo checks passed!**" >> $GITHUB_STEP_SUMMARY
                   echo "" >> $GITHUB_STEP_SUMMARY
-                  echo "**Validated successfully:**" >> $GITHUB_STEP_SUMMARY
-                  echo "- ✅ Python code quality (pylint-odoo, flake8)" >> $GITHUB_STEP_SUMMARY
-                  echo "- ✅ Code formatting (black, isort)" >> $GITHUB_STEP_SUMMARY
-                  echo "- ✅ Security checks (bandit)" >> $GITHUB_STEP_SUMMARY
-                  echo "- ✅ Manifest structure (__manifest__.py)" >> $GITHUB_STEP_SUMMARY
-                  echo "- ✅ XML files (views, data)" >> $GITHUB_STEP_SUMMARY
-                  echo "- ✅ Translation files (.po)" >> $GITHUB_STEP_SUMMARY
-                  echo "- ✅ Odoo conventions and structure" >> $GITHUB_STEP_SUMMARY
+                  echo "**Test Results:**" >> $GITHUB_STEP_SUMMARY
+                  echo "- $MODULE_AUTOFIX_STATUS **Autofix checks**" >> $GITHUB_STEP_SUMMARY
+                  echo "- $MODULE_MANDATORY_STATUS **Mandatory checks**" >> $GITHUB_STEP_SUMMARY
+                  echo "- $MODULE_OPTIONAL_STATUS **Optional checks**" >> $GITHUB_STEP_SUMMARY
+                  echo "" >> $GITHUB_STEP_SUMMARY
+                  echo "<details>" >> $GITHUB_STEP_SUMMARY
+                  echo "<summary>📄 Click to see complete output</summary>" >> $GITHUB_STEP_SUMMARY
+                  echo "" >> $GITHUB_STEP_SUMMARY
+                  echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+                  echo "$MODULE_OUTPUT" >> $GITHUB_STEP_SUMMARY
+                  echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+                  echo "</details>" >> $GITHUB_STEP_SUMMARY
                   echo "" >> $GITHUB_STEP_SUMMARY
                 else
                   echo "  ❌ Pre-commit-vauxoo failed for $module"
-                  echo "  📋 Detailed validation results:"
-
-                  # Show categorized results
-                  if [ -n "$PYTHON_ISSUES" ]; then
-                    echo "     ❌ Python code quality: FAILED"
-                    echo "        Issues found in pylint-odoo/flake8 checks"
-                  else
-                    echo "     ✅ Python code quality: PASSED"
-                  fi
-
-                  if [ -n "$FORMAT_ISSUES" ]; then
-                    echo "     ❌ Code formatting: FAILED"
-                    echo "        Issues found in black/isort checks"
-                  else
-                    echo "     ✅ Code formatting: PASSED"
-                  fi
-
-                  if [ -n "$SECURITY_ISSUES" ]; then
-                    echo "     ❌ Security checks: FAILED"
-                    echo "        Issues found in bandit security scan"
-                  else
-                    echo "     ✅ Security checks: PASSED"
-                  fi
-
-                  if [ -n "$MANIFEST_ISSUES" ]; then
-                    echo "     ❌ Manifest validation: FAILED"
-                    echo "        Issues found in __manifest__.py"
-                  else
-                    echo "     ✅ Manifest validation: PASSED"
-                  fi
-
-                  if [ -n "$XML_ISSUES" ]; then
-                    echo "     ❌ XML validation: FAILED"
-                    echo "        Issues found in XML files"
-                  else
-                    echo "     ✅ XML validation: PASSED"
-                  fi
-
-                  if [ -n "$TRANSLATION_ISSUES" ]; then
-                    echo "     ❌ Translation checks: FAILED"
-                    echo "        Issues found in .po files"
-                  else
-                    echo "     ✅ Translation checks: PASSED"
-                  fi
-
                   echo "::error::Pre-commit-vauxoo validation failed for module $module"
 
                   # Add detailed error output with categorization
@@ -971,45 +986,13 @@
                   echo "**Pre-commit-vauxoo validation failed**" >> $GITHUB_STEP_SUMMARY
                   echo "" >> $GITHUB_STEP_SUMMARY
 
-                  # Show validation breakdown
-                  echo "**Validation Results:**" >> $GITHUB_STEP_SUMMARY
-                  if [ -n "$PYTHON_ISSUES" ]; then
-                    echo "- ❌ **Python code quality** (pylint-odoo, flake8)" >> $GITHUB_STEP_SUMMARY
-                  else
-                    echo "- ✅ **Python code quality** (pylint-odoo, flake8)" >> $GITHUB_STEP_SUMMARY
-                  fi
-
-                  if [ -n "$FORMAT_ISSUES" ]; then
-                    echo "- ❌ **Code formatting** (black, isort)" >> $GITHUB_STEP_SUMMARY
-                  else
-                    echo "- ✅ **Code formatting** (black, isort)" >> $GITHUB_STEP_SUMMARY
-                  fi
-
-                  if [ -n "$SECURITY_ISSUES" ]; then
-                    echo "- ❌ **Security checks** (bandit)" >> $GITHUB_STEP_SUMMARY
-                  else
-                    echo "- ✅ **Security checks** (bandit)" >> $GITHUB_STEP_SUMMARY
-                  fi
-
-                  if [ -n "$MANIFEST_ISSUES" ]; then
-                    echo "- ❌ **Manifest validation** (__manifest__.py)" >> $GITHUB_STEP_SUMMARY
-                  else
-                    echo "- ✅ **Manifest validation** (__manifest__.py)" >> $GITHUB_STEP_SUMMARY
-                  fi
-
-                  if [ -n "$XML_ISSUES" ]; then
-                    echo "- ❌ **XML validation** (views, data)" >> $GITHUB_STEP_SUMMARY
-                  else
-                    echo "- ✅ **XML validation** (views, data)" >> $GITHUB_STEP_SUMMARY
-                  fi
-
-                  if [ -n "$TRANSLATION_ISSUES" ]; then
-                    echo "- ❌ **Translation checks** (.po files)" >> $GITHUB_STEP_SUMMARY
-                  else
-                    echo "- ✅ **Translation checks** (.po files)" >> $GITHUB_STEP_SUMMARY
-                  fi
-
+                  # Show test results breakdown
+                  echo "**Test Results:**" >> $GITHUB_STEP_SUMMARY
+                  echo "- $MODULE_AUTOFIX_STATUS **Autofix checks**" >> $GITHUB_STEP_SUMMARY
+                  echo "- $MODULE_MANDATORY_STATUS **Mandatory checks**" >> $GITHUB_STEP_SUMMARY
+                  echo "- $MODULE_OPTIONAL_STATUS **Optional checks**" >> $GITHUB_STEP_SUMMARY
                   echo "" >> $GITHUB_STEP_SUMMARY
+
                   echo "**Complete Output:**" >> $GITHUB_STEP_SUMMARY
                   echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
                   echo "$MODULE_OUTPUT" >> $GITHUB_STEP_SUMMARY
@@ -1029,7 +1012,26 @@
               fi
             done
 
-            # Set final status
+            # Set final status for each category
+            if [ "$OVERALL_AUTOFIX_SUCCESS" = "true" ]; then
+              AUTOFIX_CHECKS_STATUS="✅ PASSED"
+            else
+              AUTOFIX_CHECKS_STATUS="❌ FAILED"
+            fi
+
+            if [ "$OVERALL_MANDATORY_SUCCESS" = "true" ]; then
+              MANDATORY_CHECKS_STATUS="✅ PASSED"
+            else
+              MANDATORY_CHECKS_STATUS="❌ FAILED"
+            fi
+
+            if [ "$OVERALL_OPTIONAL_SUCCESS" = "true" ]; then
+              OPTIONAL_CHECKS_STATUS="✅ PASSED"
+            else
+              OPTIONAL_CHECKS_STATUS="❌ FAILED"
+            fi
+
+            # Set overall pre-commit-vauxoo status
             if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "true" ]; then
               PRECOMMIT_VAUXOO_STATUS="✅ PASSED"
               echo "🎉 ALL PRE-COMMIT-VAUXOO VALIDATIONS PASSED!"
@@ -1041,13 +1043,13 @@
             fi
           fi
 
-          # UPDATE FINAL SUMMARY TABLE WITH PRE-COMMIT-VAUXOO RESULTS
+          # UPDATE FINAL SUMMARY TABLE WITH PRE-COMMIT-VAUXOO RESULTS (12 TOOLS NOW)
           echo ""
           echo "================================================="
           echo "        COMPLETE VALIDATION SUMMARY"
           echo "================================================="
 
-          # Console output with 9 tools (all completed)
+          # Console output with 12 tools (8 Python + 3 pre-commit-vauxoo categories + 1 overall)
           printf "%-25s | %-10s | %-12s\n" "TOOL" "EXECUTED" "STATUS"
           echo "-------------------------------------------------"
           printf "%-25s | %-10s | %-12s\n" "1. Autoflake Cleaner" "${AUTOFLAKE_EXECUTED:-NO}" "${AUTOFLAKE_STATUS:-SKIPPED}"
@@ -1059,9 +1061,12 @@
           printf "%-25s | %-10s | %-12s\n" "7. Bandit Security" "${BANDIT_EXECUTED:-NO}" "${BANDIT_STATUS:-SKIPPED}"
           printf "%-25s | %-10s | %-12s\n" "8. Pylint-Odoo Checker" "${PYLINT_EXECUTED:-NO}" "${PYLINT_STATUS:-SKIPPED}"
           printf "%-25s | %-10s | %-12s\n" "9. Pre-commit-vauxoo" "$($PRECOMMIT_VAUXOO_EXECUTED && echo 'YES' || echo 'NO')" "$PRECOMMIT_VAUXOO_STATUS"
+          printf "%-25s | %-10s | %-12s\n" "  ├─ Autofix checks" "$($PRECOMMIT_VAUXOO_EXECUTED && echo 'YES' || echo 'NO')" "$AUTOFIX_CHECKS_STATUS"
+          printf "%-25s | %-10s | %-12s\n" "  ├─ Mandatory checks" "$($PRECOMMIT_VAUXOO_EXECUTED && echo 'YES' || echo 'NO')" "$MANDATORY_CHECKS_STATUS"
+          printf "%-25s | %-10s | %-12s\n" "  └─ Optional checks" "$($PRECOMMIT_VAUXOO_EXECUTED && echo 'YES' || echo 'NO')" "$OPTIONAL_CHECKS_STATUS"
           echo "================================================="
 
-          # UPDATE GITHUB STEP SUMMARY WITH FINAL TABLE
+          # UPDATE GITHUB STEP SUMMARY WITH FINAL TABLE (12 TOOLS)
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "---" >> $GITHUB_STEP_SUMMARY
           echo "## 🏁 **COMPLETE VALIDATION CHECKLIST**" >> $GITHUB_STEP_SUMMARY
@@ -1077,6 +1082,9 @@
           echo "| 7 | **Bandit Security** | ${BANDIT_EXECUTED:-⏭️ NO} | ${BANDIT_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
           echo "| 8 | **Pylint-Odoo Checker** | ${PYLINT_EXECUTED:-⏭️ NO} | ${PYLINT_STATUS:-SKIPPED} |" >> $GITHUB_STEP_SUMMARY
           echo "| 9 | **Pre-commit-vauxoo** | $($PRECOMMIT_VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PRECOMMIT_VAUXOO_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9a | └─ **Autofix checks** | $($PRECOMMIT_VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $AUTOFIX_CHECKS_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9b | └─ **Mandatory checks** | $($PRECOMMIT_VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $MANDATORY_CHECKS_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9c | └─ **Optional checks** | $($PRECOMMIT_VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $OPTIONAL_CHECKS_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           # Summary results - Check both Python and pre-commit-vauxoo results
@@ -1132,165 +1140,6 @@
           # Cleanup
           rm -rf "$TEMP_DIR"
 
-      - name: Comment on PR with validation results
-        if: github.event_name == 'pull_request' && always()
-        uses: actions/github-script@v7
-        with:
-          script: |
-            // Build comprehensive comment with all validation results
-            let commentBody = '';
-            
-            // Header
-            commentBody += '# 🚀 **Enhanced Code Quality Validation Report**\n\n';
-            commentBody += `**Pipeline Version:** v14.0.0-enhanced-python-tools-with-detailed-precommit-vauxoo\n`;
-            commentBody += `**Triggered by:** ${context.eventName}\n`;
-            commentBody += `**Commit:** \`${context.sha}\`\n`;
-            commentBody += `**Workflow Run:** [View Details](${context.payload.repository.html_url}/actions/runs/${context.runId})\n\n`;
-            
-            // Python Validation Results
-            commentBody += '## 🐍 **Python Validation Results (8 tools)**\n\n';
-            commentBody += '| Tool | Status | Description |\n';
-            commentBody += '|------|--------|-------------|\n';
-            commentBody += `| **Autoflake Cleaner** | ${process.env.AUTOFLAKE_STATUS || '⏭️ SKIPPED'} | Remove unused imports/variables |\n`;
-            commentBody += `| **Pyupgrade Modernizer** | ${process.env.PYUPGRADE_STATUS || '⏭️ SKIPPED'} | Modernize Python syntax |\n`;
-            commentBody += `| **Black Formatter** | ${process.env.BLACK_STATUS || '⏭️ SKIPPED'} | Code formatting |\n`;
-            commentBody += `| **isort Organizer** | ${process.env.ISORT_STATUS || '⏭️ SKIPPED'} | Import organization |\n`;
-            commentBody += `| **Flake8 Basic Linter** | ${process.env.FLAKE8_STATUS || '⏭️ SKIPPED'} | Basic linting |\n`;
-            commentBody += `| **Flake8-Bugbear Advanced** | ${process.env.FLAKE8_BUGBEAR_STATUS || '⏭️ SKIPPED'} | Advanced linting |\n`;
-            commentBody += `| **Bandit Security** | ${process.env.BANDIT_STATUS || '⏭️ SKIPPED'} | Security analysis |\n`;
-            commentBody += `| **Pylint-Odoo Checker** | ${process.env.PYLINT_STATUS || '⏭️ SKIPPED'} | Odoo-specific checks |\n`;
-            commentBody += '\n';
-            
-            // Pre-commit-vauxoo Results
-            commentBody += '## 🔧 **Pre-commit-vauxoo Validation Results**\n\n';
-            const precommitStatus = process.env.PRECOMMIT_VAUXOO_STATUS || 'PENDING';
-            commentBody += `**Overall Status:** ${precommitStatus}\n\n`;
-            
-            if (precommitStatus === '✅ PASSED') {
-              commentBody += '✅ **All pre-commit-vauxoo checks passed!**\n\n';
-              commentBody += '**Validated successfully:**\n';
-              commentBody += '- ✅ Python code quality (pylint-odoo, flake8)\n';
-              commentBody += '- ✅ Code formatting (black, isort)\n';
-              commentBody += '- ✅ Security checks (bandit)\n';
-              commentBody += '- ✅ Manifest structure (__manifest__.py)\n';
-              commentBody += '- ✅ XML files (views, data)\n';
-              commentBody += '- ✅ Translation files (.po)\n';
-              commentBody += '- ✅ Odoo conventions and structure\n\n';
-            } else if (precommitStatus === '❌ FAILED') {
-              commentBody += '❌ **Pre-commit-vauxoo validation failed**\n\n';
-              commentBody += '⚠️ Please check the workflow logs for detailed error information.\n\n';
-            } else if (precommitStatus === '⏭️ SKIPPED') {
-              commentBody += '⏭️ **No Odoo modules detected** - Pre-commit-vauxoo validation was skipped.\n\n';
-            }
-            
-            // Detection Summary
-            commentBody += '## 📊 **Detection Summary**\n\n';
-            commentBody += `- **Files Analyzed:** ${process.env.FILE_COUNT || 'N/A'} total (${process.env.PYTHON_FILES || '0'} Python files)\n`;
-            commentBody += `- **Detected Commit:** \`${process.env.DETECTED_COMMIT || context.sha}\`\n\n`;
-            
-            // Overall Result
-            const pythonSuccess = process.env.PYTHON_VALIDATION_SUCCESS === 'true';
-            const precommitSuccess = precommitStatus === '✅ PASSED' || precommitStatus === '⏭️ SKIPPED';
-            const overallSuccess = pythonSuccess && precommitSuccess;
-            
-            commentBody += '---\n\n';
-            commentBody += '## 📋 **Final Summary**\n\n';
-            
-            if (overallSuccess) {
-              commentBody += '### ✅ **All Validations Passed!**\n\n';
-              commentBody += '🎉 **Congratulations!** Your code meets all quality standards:\n';
-              commentBody += '- ✅ Python code quality (8 tools)\n';
-              commentBody += '- ✅ Odoo module standards (pre-commit-vauxoo)\n\n';
-              commentBody += '🚀 **Ready for merge!** This PR is ready for AgroMarin production.\n\n';
-            } else {
-              commentBody += '### ❌ **Validation Failed**\n\n';
-              commentBody += '⚠️ **Please fix the following issues:**\n';
-              
-              if (!pythonSuccess) {
-                commentBody += '- ❌ Python validation issues found\n';
-              } else {
-                commentBody += '- ✅ Python validation passed\n';
-              }
-              
-              if (!precommitSuccess) {
-                commentBody += '- ❌ Pre-commit-vauxoo validation issues found\n';
-              } else {
-                commentBody += '- ✅ Pre-commit-vauxoo validation passed\n';
-              }
-              
-              commentBody += '\n📝 **Next Steps:**\n';
-              commentBody += '1. Review the detailed error messages in the workflow logs\n';
-              commentBody += '2. Check the **Files changed** tab for specific error annotations\n';
-              commentBody += '3. Fix the issues and push your changes\n';
-              commentBody += '4. The workflow will re-run automatically\n\n';
-              
-              // Quick fix commands for Python issues
-              if (!pythonSuccess) {
-                commentBody += '### 🛠️ **Quick Fix Commands for Python Issues:**\n';
-                commentBody += '```bash\n';
-                commentBody += '# Step 1: Clean and modernize\n';
-                commentBody += 'autoflake --remove-all-unused-imports --remove-unused-variables --in-place **/*.py\n';
-                commentBody += 'pyupgrade --py38-plus **/*.py\n\n';
-                commentBody += '# Step 2: Format and organize\n';
-                commentBody += 'black **/*.py\n';
-                commentBody += 'isort **/*.py\n\n';
-                commentBody += '# Step 3: Commit fixes\n';
-                commentBody += 'git add .\n';
-                commentBody += 'git commit -m "fix: python code quality improvements"\n';
-                commentBody += 'git push\n';
-                commentBody += '```\n\n';
-              }
-              
-              // Pre-commit-vauxoo fix commands
-              if (!precommitSuccess && precommitStatus !== '⏭️ SKIPPED') {
-                commentBody += '### 🔧 **How to fix Pre-commit-vauxoo issues:**\n';
-                commentBody += '```bash\n';
-                commentBody += '# Run pre-commit-vauxoo locally for your module:\n';
-                commentBody += 'pre-commit-vauxoo -t all -p your_module_name\n\n';
-                commentBody += '# Fix any issues found, then commit:\n';
-                commentBody += 'git add .\n';
-                commentBody += 'git commit -m "fix: odoo quality improvements"\n';
-                commentBody += 'git push\n';
-                commentBody += '```\n\n';
-              }
-            }
-            
-            commentBody += '---\n';
-            commentBody += '*🤖 This comment was automatically generated by the Enhanced CI/CD Pipeline*\n';
-            commentBody += `*Last updated: ${new Date().toISOString()}*`;
-            
-            // Check if there's already a comment from this workflow
-            const comments = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
-            
-            const botComment = comments.data.find(comment => 
-              comment.user.type === 'Bot' && 
-              comment.body.includes('Enhanced Code Quality Validation Report')
-            );
-            
-            if (botComment) {
-              // Update existing comment
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: botComment.id,
-                body: commentBody
-              });
-              console.log('Updated existing PR comment');
-            } else {
-              // Create new comment
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body: commentBody
-              });
-              console.log('Created new PR comment');
-            }
-
       - name: Upload error report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -1310,13 +1159,13 @@
           echo "ENHANCED SMART DETECTION PIPELINE RESULT"
           echo "============================================="
           echo "Pre-commit validation: ${{ needs.pre-commit-validation.result }}"
-          echo "Pipeline version: v14.0.0-enhanced-python-tools-with-detailed-precommit-vauxoo"
+          echo "Pipeline version: v15.0.0-enhanced-python-tools-with-precommit-vauxoo-breakdown"
 
           if [ "${{ needs.pre-commit-validation.result }}" = "success" ]; then
-            echo "🎉 SUCCESS: Enhanced smart validation with detailed pre-commit-vauxoo completed!"
-            echo "::notice::Enhanced smart detection pipeline with detailed pre-commit-vauxoo completed successfully"
+            echo "🎉 SUCCESS: Enhanced smart validation with pre-commit-vauxoo breakdown completed!"
+            echo "::notice::Enhanced smart detection pipeline with pre-commit-vauxoo breakdown completed successfully"
           else
-            echo "❌ FAILURE: Enhanced smart validation with detailed pre-commit-vauxoo failed"
-            echo "::error::Enhanced smart detection pipeline with detailed pre-commit-vauxoo failed"
+            echo "❌ FAILURE: Enhanced smart validation with pre-commit-vauxoo breakdown failed"
+            echo "::error::Enhanced smart detection pipeline with pre-commit-vauxoo breakdown failed"
             exit 1
           fi
