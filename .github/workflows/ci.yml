@@ -8,9 +8,6 @@
   jobs:
     pre-commit-validation:
       runs-on: ubuntu-latest
-      permissions:
-        contents: read
-        pull-requests: write
 
       steps:
       - name: Checkout code
@@ -764,15 +761,6 @@
           # Store the Python validation result for final decision
           echo "PYTHON_VALIDATION_SUCCESS=$OVERALL_SUCCESS" >> $GITHUB_ENV
 
-          # Store Python validation summary for PR comment
-          if [ "$OVERALL_SUCCESS" = "true" ]; then
-            echo "PYTHON_COMMENT_STATUS=✅ **Python Validation Passed**" >> $GITHUB_ENV
-            echo "PYTHON_COMMENT_DETAILS=All $PYTHON_FILES Python files passed 8 validation tools" >> $GITHUB_ENV
-          else
-            echo "PYTHON_COMMENT_STATUS=❌ **Python Validation Failed**" >> $GITHUB_ENV
-            echo "PYTHON_COMMENT_DETAILS=Found issues in Python validation - check workflow for details" >> $GITHUB_ENV
-          fi
-
           # NO EXIT - Continue to pre-commit-vauxoo step
 
       - name: Run pre-commit-vauxoo validation
@@ -1149,127 +1137,8 @@
             exit 1
           fi
 
-          # Store pre-commit-vauxoo validation summary for PR comment
-          if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "true" ]; then
-            echo "PRECOMMIT_COMMENT_STATUS=✅ **Pre-commit-vauxoo Passed**" >> $GITHUB_ENV
-            echo "PRECOMMIT_COMMENT_DETAILS=All modules ($MODULES_TO_CHECK) passed Vauxoo quality standards" >> $GITHUB_ENV
-          else
-            echo "PRECOMMIT_COMMENT_STATUS=❌ **Pre-commit-vauxoo Failed**" >> $GITHUB_ENV
-            echo "PRECOMMIT_COMMENT_DETAILS=Found issues in modules: $MODULES_TO_CHECK" >> $GITHUB_ENV
-          fi
-
-          # Store overall results for PR comment
-          if [ "$OVERALL_PIPELINE_SUCCESS" = "true" ]; then
-            echo "OVERALL_COMMENT_STATUS=🎉 **All Validations Passed**" >> $GITHUB_ENV
-            echo "OVERALL_COMMENT_SUMMARY=Ready for AgroMarin production!" >> $GITHUB_ENV
-          else
-            echo "OVERALL_COMMENT_STATUS=❌ **Pipeline Failed**" >> $GITHUB_ENV
-            echo "OVERALL_COMMENT_SUMMARY=Please fix validation errors before merging" >> $GITHUB_ENV
-          fi
-
           # Cleanup
           rm -rf "$TEMP_DIR"
-
-      - name: Comment PR with live validation summary
-        if: github.event_name == 'pull_request' && (success() || failure())
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            
-            // Get validation results from environment
-            const pythonStatus = process.env.PYTHON_COMMENT_STATUS || 'ℹ️ **Python Validation Skipped**';
-            const pythonDetails = process.env.PYTHON_COMMENT_DETAILS || 'No Python files found';
-            const precommitStatus = process.env.PRECOMMIT_COMMENT_STATUS || 'ℹ️ **Pre-commit-vauxoo Skipped**';
-            const precommitDetails = process.env.PRECOMMIT_COMMENT_DETAILS || 'No Odoo modules found';
-            const overallStatus = process.env.OVERALL_COMMENT_STATUS || 'ℹ️ **Validation Summary**';
-            const overallSummary = process.env.OVERALL_COMMENT_SUMMARY || 'Validation completed';
-            
-            // Build validation table
-            const autoflakeStatus = process.env.AUTOFLAKE_STATUS || 'SKIPPED';
-            const pyupgradeStatus = process.env.PYUPGRADE_STATUS || 'SKIPPED';
-            const blackStatus = process.env.BLACK_STATUS || 'SKIPPED';
-            const isortStatus = process.env.ISORT_STATUS || 'SKIPPED';
-            const flake8Status = process.env.FLAKE8_STATUS || 'SKIPPED';
-            const flake8BugbearStatus = process.env.FLAKE8_BUGBEAR_STATUS || 'SKIPPED';
-            const banditStatus = process.env.BANDIT_STATUS || 'SKIPPED';
-            const pylintStatus = process.env.PYLINT_STATUS || 'SKIPPED';
-            const precommitVauxooStatus = process.env.PRECOMMIT_VAUXOO_STATUS || 'SKIPPED';
-            
-            const fileCount = process.env.FILE_COUNT || '0';
-            const pythonFiles = process.env.PYTHON_FILES || '0';
-            const detectedCommit = process.env.DETECTED_COMMIT || 'Unknown';
-            
-            const comment = `## 🤖 AgroMarin CI/CD Live Summary
-            
-            ${overallStatus}
-            
-            **${overallSummary}**
-            
-            ### 📊 Detection Results
-            - **Files analyzed:** ${fileCount} total (${pythonFiles} Python files)
-            - **Detected from:** \`${detectedCommit.substring(0, 8)}\`
-            - **Workflow:** Enhanced Python Tools + Pre-commit-vauxoo
-            
-            ### 🔍 Validation Results
-            
-            #### ${pythonStatus}
-            ${pythonDetails}
-            
-            #### ${precommitStatus}
-            ${precommitDetails}
-            
-            ### 📋 Detailed Tool Status
-            
-            | Tool | Status |
-            |------|--------|
-            | 🔧 **Autoflake Cleaner** | ${autoflakeStatus} |
-            | 🔄 **Pyupgrade Modernizer** | ${pyupgradeStatus} |
-            | 🎨 **Black Formatter** | ${blackStatus} |
-            | 📦 **isort Organizer** | ${isortStatus} |
-            | 🔍 **Flake8 Basic Linter** | ${flake8Status} |
-            | 🐛 **Flake8-Bugbear Advanced** | ${flake8BugbearStatus} |
-            | 🔒 **Bandit Security** | ${banditStatus} |
-            | 🏭 **Pylint-Odoo Checker** | ${pylintStatus} |
-            | ⚡ **Pre-commit-vauxoo** | ${precommitVauxooStatus} |
-            
-            ---
-            
-            > 📄 **View complete details** in the [workflow summary](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
-            > 
-            > 🔄 This comment updates automatically on each commit`;
-            
-            // Find existing comment
-            const comments = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
-            
-            const botComment = comments.data.find(comment => 
-              comment.user.type === 'Bot' && 
-              comment.body.includes('🤖 AgroMarin CI/CD Live Summary')
-            );
-            
-            if (botComment) {
-              // Update existing comment
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: botComment.id,
-                body: comment
-              });
-              console.log('Updated existing PR comment');
-            } else {
-              // Create new comment
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body: comment
-              });
-              console.log('Created new PR comment');
-            }
 
       - name: Upload error report
         if: failure()
