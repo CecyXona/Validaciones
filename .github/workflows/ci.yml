@@ -264,6 +264,7 @@
             echo "Consider splitting changes into smaller commits." >> $GITHUB_STEP_SUMMARY
             exit 0
           fi
+          echo "AUTOFLAKE_EXECUTED=true" >> $GITHUB_ENV
 
       - name: Run Enhanced Python Validations
         if: env.FILE_COUNT != '' && env.FILE_COUNT != '0'
@@ -655,6 +656,7 @@
             echo "No Python files found to validate" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
           fi
+          echo "FLAKE8_EXECUTED=true" >> $GITHUB_ENV
 
           # Store validation status for pre-commit-vauxoo step
           echo "AUTOFLAKE_EXECUTED=$AUTOFLAKE_EXECUTED" >> $GITHUB_ENV
