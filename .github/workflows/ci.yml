@@ -692,7 +692,7 @@
           printf "%-25s | %-10s | %-12s\n" "6. Flake8-Bugbear Advanced" "$($FLAKE8_BUGBEAR_EXECUTED && echo 'YES' || echo 'NO')" "$FLAKE8_BUGBEAR_STATUS"
           printf "%-25s | %-10s | %-12s\n" "7. Bandit Security" "$($BANDIT_EXECUTED && echo 'YES' || echo 'NO')" "$BANDIT_STATUS"
           printf "%-25s | %-10s | %-12s\n" "8. Pylint-Odoo Checker" "$($PYLINT_EXECUTED && echo 'YES' || echo 'NO')" "$PYLINT_STATUS"
-          printf "%-25s | %-10s | %-12s\n" "9. Pre-commit-vauxoo" "PENDING" "$PRECOMMIT_VAUXOO_STATUS"
+          printf "%-25s | %-10s | %-12s\n" "9. Pre-commit-vauxoo" "$($PRECOMMIT_VAUXOO_EXECUTED && echo 'YES' || echo 'NO')" "$PRECOMMIT_VAUXOO_STATUS"
           echo "================================================="
 
           # GitHub Step Summary - Enhanced Validation Checklist
@@ -710,10 +710,10 @@
           echo "| 6 | **Flake8-Bugbear Advanced** | $($FLAKE8_BUGBEAR_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $FLAKE8_BUGBEAR_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "| 7 | **Bandit Security** | $($BANDIT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $BANDIT_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "| 8 | **Pylint-Odoo Checker** | $($PYLINT_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PYLINT_STATUS |" >> $GITHUB_STEP_SUMMARY
-          echo "| 9 | **Pre-commit-vauxoo** | ⏳ PENDING | $PRECOMMIT_VAUXOO_STATUS |" >> $GITHUB_STEP_SUMMARY
+          echo "| 9 | **Pre-commit-vauxoo** | $($PRECOMMIT_VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PRECOMMIT_VAUXOO_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
-          # FINAL RESULTS (updated to mention 9 tools)
+          # FINAL RESULTS (NO EXIT - let pre-commit-vauxoo run)
           echo ""
           echo "=== PYTHON VALIDATION RESULTS ==="
 
@@ -726,7 +726,8 @@
           else
             echo "❌ PYTHON VALIDATIONS FAILED"
             echo "## ❌ **Python Validation Failed**" >> $GITHUB_STEP_SUMMARY
-            echo "Please fix the Python errors shown above before pre-commit-vauxoo validation." >> $GITHUB_STEP_SUMMARY
+            echo "Please fix the Python errors shown above." >> $GITHUB_STEP_SUMMARY
+            echo "🔄 **Continuing to Pre-commit-vauxoo validation...**" >> $GITHUB_STEP_SUMMARY
             echo "::error::Python validation failed"
           fi
 
@@ -751,11 +752,10 @@
           echo "git push" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
-          if [ "$OVERALL_SUCCESS" = "false" ]; then
-            exit 1
-          else
-            exit 0
-          fi
+          # Store the Python validation result for final decision
+          echo "PYTHON_VALIDATION_SUCCESS=$OVERALL_SUCCESS" >> $GITHUB_ENV
+
+          # NO EXIT - Continue to pre-commit-vauxoo step
 
       - name: Run pre-commit-vauxoo validation
         if: env.FILE_COUNT != '' && env.FILE_COUNT != '0'
@@ -899,35 +899,53 @@
           echo "| 9 | **Pre-commit-vauxoo** | $($PRECOMMIT_VAUXOO_EXECUTED && echo '✅ YES' || echo '⏭️ NO') | $PRECOMMIT_VAUXOO_STATUS |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
-          # Summary results
+          # Summary results - Check both Python and pre-commit-vauxoo results
           echo "================================================="
           echo "FINAL VALIDATION RESULTS"
           echo "================================================="
 
-          if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "true" ]; then
-            echo "🎉 ALL VALIDATIONS PASSED INCLUDING PRE-COMMIT-VAUXOO!"
+          PYTHON_SUCCESS=${PYTHON_VALIDATION_SUCCESS:-true}
+          OVERALL_PIPELINE_SUCCESS=true
+
+          if [ "$PYTHON_SUCCESS" = "false" ]; then
+            echo "❌ Python validations failed"
+            OVERALL_PIPELINE_SUCCESS=false
+          fi
+
+          if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "false" ]; then
+            echo "❌ Pre-commit-vauxoo validations failed"
+            OVERALL_PIPELINE_SUCCESS=false
+          fi
+
+          if [ "$OVERALL_PIPELINE_SUCCESS" = "true" ]; then
+            echo "🎉 ALL VALIDATIONS PASSED (PYTHON + PRE-COMMIT-VAUXOO)!"
             echo "## ✅ **Complete Validation Passed!**" >> $GITHUB_STEP_SUMMARY
             echo "All detected modules pass complete quality standards." >> $GITHUB_STEP_SUMMARY
             echo "🏆 **Ready for AgroMarin production!**" >> $GITHUB_STEP_SUMMARY
             echo "::notice::All validation checks including pre-commit-vauxoo passed"
           else
-            echo "❌ PRE-COMMIT-VAUXOO VALIDATIONS FAILED"
-            echo "## ❌ **Pre-commit-vauxoo Validation Failed**" >> $GITHUB_STEP_SUMMARY
-            echo "Please fix the errors shown above." >> $GITHUB_STEP_SUMMARY
+            echo "❌ PIPELINE VALIDATION FAILED"
+            echo "## ❌ **Pipeline Validation Failed**" >> $GITHUB_STEP_SUMMARY
+            echo "Please fix the errors shown in the sections above." >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### 🛠️ How to fix:" >> $GITHUB_STEP_SUMMARY
             echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
-            echo "# Run pre-commit-vauxoo locally for each module:" >> $GITHUB_STEP_SUMMARY
-            for module in $MODULES_TO_CHECK; do
-              echo "pre-commit-vauxoo -t all -p $module" >> $GITHUB_STEP_SUMMARY
-            done
+            if [ "$PYTHON_SUCCESS" = "false" ]; then
+              echo "# Fix Python issues first (see Python validation section above)" >> $GITHUB_STEP_SUMMARY
+            fi
+            if [ "$PRECOMMIT_VAUXOO_SUCCESS" = "false" ]; then
+              echo "# Run pre-commit-vauxoo locally for each module:" >> $GITHUB_STEP_SUMMARY
+              for module in $MODULES_TO_CHECK; do
+                echo "pre-commit-vauxoo -t all -p $module" >> $GITHUB_STEP_SUMMARY
+              done
+            fi
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "# Fix any issues found, then commit:" >> $GITHUB_STEP_SUMMARY
             echo "git add ." >> $GITHUB_STEP_SUMMARY
-            echo "git commit -m 'fix: pre-commit-vauxoo quality fixes'" >> $GITHUB_STEP_SUMMARY
+            echo "git commit -m 'fix: complete quality fixes'" >> $GITHUB_STEP_SUMMARY
             echo "git push" >> $GITHUB_STEP_SUMMARY
             echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-            echo "::error::Pre-commit-vauxoo validation failed"
+            echo "::error::Pipeline validation failed"
             exit 1
           fi
 
@@ -953,7 +971,7 @@
           echo "ENHANCED SMART DETECTION PIPELINE RESULT"
           echo "============================================="
           echo "Pre-commit validation: ${{ needs.pre-commit-validation.result }}"
-          echo "Pipeline version: v13.0.0-enhanced-python-tools-with-precommit-vauxoo"
+          echo "Pipeline version: v13.0.0-enhanced-python-tools-with-precommit-vauxoo-separate-sections"
 
           if [ "${{ needs.pre-commit-validation.result }}" = "success" ]; then
             echo "🎉 SUCCESS: Enhanced smart validation with pre-commit-vauxoo completed!"
