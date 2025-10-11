@@ -1,6 +1,6 @@
 {
     "name": "Account Move Template",
-    "version": "saas~18.2.1.0.0",
+    "version": "18.0.1.0.0",
     "category": "Accounting/Accounting",
     "summary": "Templates for recurring Journal Entries",
     "author": "Agile Business Group, Aurium Technologies, Vauxoo, ForgeFlow, "

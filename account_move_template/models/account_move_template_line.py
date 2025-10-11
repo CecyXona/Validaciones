@@ -2,7 +2,6 @@ import random
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools.translate import _
 
 
 class AccountMoveTemplateLine(models.Model):
@@ -67,7 +66,6 @@ class AccountMoveTemplateLine(models.Model):
         readonly=False,
     )
     quantity = fields.Float(
-        string="Quantity",
         digits="Product Unit of Measure",
         default=1.0,
     )
@@ -85,7 +83,6 @@ class AccountMoveTemplateLine(models.Model):
         digits="Discount",
     )
     balance = fields.Float(
-        string="Balance",
         digits="Product Price",
     )
 
@@ -99,7 +96,9 @@ class AccountMoveTemplateLine(models.Model):
         """Ensure only one of product_id or product_category_id is set."""
         for line in self:
             if line.product_id and line.product_category_id:
-                raise ValidationError(_("You can set either a specific product or a product " "category, not both."))
+                raise ValidationError(
+                    self.env._("You can set either a specific product or a product category, not both.")
+                )
 
     @api.depends("product_id")
     def _compute_product_uom_id(self):
@@ -132,8 +131,7 @@ class AccountMoveTemplateLine(models.Model):
             self.product_category_id = False
 
     def get_random_product_for_category(self, category):
-        """
-        Get a random product from the specified category and its subcategories.
+        """Get a random product from the specified category and its subcategories.
         The product must have exclusively supplier_taxes_id = 1029 (VAT 0%).
 
         Args:
@@ -161,10 +159,8 @@ class AccountMoveTemplateLine(models.Model):
         filtered_products = products_with_tax.filtered(lambda p: set(p.supplier_taxes_id.ids) == {1029})
 
         if not filtered_products:
-            raise UserError(
-                _("No product found in category '%s' with exclusively VAT 0%% " "tax (ID: 1029).")
-                % category.display_name
-            )
+            error_msg = self.env._("No product found in category '%s' with exclusively VAT 0%% tax (ID: 1029).")
+            raise UserError(error_msg % category.display_name)
 
         # Return a random product from the filtered list
         return random.choice(filtered_products)

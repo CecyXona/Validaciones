@@ -4,7 +4,6 @@ import math
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Command
-from odoo.tools.translate import _
 
 from odoo.addons.l10n_mx_edi.models.l10n_mx_edi_document import USAGE_SELECTION
 
@@ -39,7 +38,6 @@ class AccountMoveTemplateRun(models.TransientModel):
              """
     )
     quantity = fields.Float(
-        string="Quantity",
         digits="Product Unit of Measure",
         default=False,
     )
@@ -54,7 +52,6 @@ class AccountMoveTemplateRun(models.TransientModel):
         default=False,
     )
     balance = fields.Float(
-        string="Balance",
         digits="Product Price",
         default=False,
     )
@@ -86,7 +83,7 @@ class AccountMoveTemplateRun(models.TransientModel):
         string="Multicompany Target",
         help="Target company to use when creating the journal entry, if different.",
     )
-    amount = fields.Float(string="Amount")
+    amount = fields.Float()
     l10n_mx_edi_usage = fields.Selection(
         selection=USAGE_SELECTION,
         string="Uso del CFDI",
@@ -99,20 +96,17 @@ class AccountMoveTemplateRun(models.TransientModel):
 
     @api.onchange("template_id", "amount")
     def _onchange_template_or_amount(self):
-        """
-        Recalculate lines when the template or the total amount changes.
-        """
+        """Recalculate lines when the template or the total amount changes."""
         if self.template_id:
             self.load_lines()
 
     def load_lines(self):
-        """
-        Load and prepare the wizard lines from the selected template.
+        """Load and prepare the wizard lines from the selected template.
         This now extends the list of lines, as one template line can generate multiple wizard lines.
         """
         self.ensure_one()
         lines_to_create = []
-        for tmpl_line in self.template_id.line_ids.filtered(lambda l: l.display_type == "product"):
+        for tmpl_line in self.template_id.line_ids.filtered(lambda line: line.display_type == "product"):
             lines_to_create.extend(self._prepare_wizard_line(tmpl_line))
 
         self.line_ids = [Command.clear()] + [Command.create(vals) for vals in lines_to_create]
@@ -124,7 +118,7 @@ class AccountMoveTemplateRun(models.TransientModel):
         journal = self.env["account.journal"].search([("code", "=", self.template_id.journal_code)], limit=1)
 
         if not journal:
-            raise UserError(_("No valid journal found for this payment."))
+            raise UserError(self.env._("No valid journal found for this payment."))
 
         payment_vals = {
             "date": self.date,
@@ -141,9 +135,7 @@ class AccountMoveTemplateRun(models.TransientModel):
         return payment
 
     def create_move(self):
-        """
-        Create the account.move record from the wizard data.
-        """
+        """Create the account.move record from the wizard data."""
         self.ensure_one()
         if self.is_payment:
             return self.create_payment()
@@ -174,8 +166,8 @@ class AccountMoveTemplateRun(models.TransientModel):
         return move
 
     def create_move_force_bypass(self):
-        """
-        Force create the account.move record bypassing ALL validations.
+        """Force create the account.move record bypassing ALL validations.
+
         Use this method when you need to bypass even the strictest validations.
         """
         self.ensure_one()
@@ -228,9 +220,7 @@ class AccountMoveTemplateRun(models.TransientModel):
             return move
 
     def _prepare_move_line_vals(self, line):
-        """
-        Prepare move line values from a wizard line.
-        """
+        """Prepare move line values from a wizard line."""
         vals = {
             "name": line.name,
             "account_id": line.account_id.id,
@@ -259,7 +249,7 @@ class AccountMoveTemplateRun(models.TransientModel):
         )
 
         if not journal:
-            raise UserError(_("No valid journal found for this journal code in the selected company."))
+            raise UserError(self.env._("No valid journal found for this journal code in the selected company."))
 
         return {
             "journal_id": journal.id,
@@ -276,16 +266,14 @@ class AccountMoveTemplateRun(models.TransientModel):
         }
 
     def _prepare_wizard_line(self, tmpl_line):
-        """
-        Prepare one or more wizard line values from a single template line.
+        """Prepare one or more wizard line values from a single template line.
+
         Handles random product selection and splitting lines to match a total amount.
         """
         account_id = self.env["account.account"].search([("code_store", "=", tmpl_line.account_code)], limit=1)
         if not account_id:
-            raise UserError(
-                _("No account found with code '%s' for company '%s'")
-                % (tmpl_line.account_code, self.template_id.company_id.name)
-            )
+            error_msg = self.env._("No account found with code '%s' for company '%s'")
+            raise UserError(error_msg % (tmpl_line.account_code, self.template_id.company_id.name))
 
         # Initialize from template line, these might be overridden
         product = tmpl_line.product_id

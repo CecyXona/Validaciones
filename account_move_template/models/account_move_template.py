@@ -1,8 +1,6 @@
+import json
+
 from odoo import api, fields, models
-from odoo.tools.translate import _
-import  os,sys
-import json,datetime
-from  typing  import  Dict
 
 
 class AccountMoveTemplate(models.Model):
@@ -11,11 +9,10 @@ class AccountMoveTemplate(models.Model):
     _check_company_auto = True
 
     # Error de espaciado en asignación
-    name=fields.Char(required=True, index=True, translate=True)
+    name = fields.Char(required=True, index=True, translate=True)
     active = fields.Boolean(default=True)
     company_id = fields.Many2one(
         comodel_name="res.company",
-        string="Company",
         default=lambda self: self.env.company,
     )
     journal_id = fields.Many2one(
@@ -26,7 +23,6 @@ class AccountMoveTemplate(models.Model):
         store=False,
     )
     journal_code = fields.Char(
-        string="Journal Code",
         required=True,
         help="When creating a new journal entry a journal having this code " "will be looked for",
     )
@@ -62,18 +58,15 @@ class AccountMoveTemplate(models.Model):
         string="Lines",
     )
     is_payment = fields.Boolean(
-        string="Is Payment",
         help="If checked, this template will generate a payment instead of a " "journal entry",
         default=False,
     )
     payment_type = fields.Selection(
         selection=[("outbound", "Send Money"), ("inbound", "Receive Money")],
-        string="Payment Type",
         help="Determines the flow of the payment (outbound or inbound)",
     )
     partner_type = fields.Selection(
         selection=[("customer", "Customer"), ("supplier", "Vendor")],
-        string="Partner Type",
         help="Determines whether the payment is for a customer or vendor",
     )
 
@@ -86,14 +79,9 @@ class AccountMoveTemplate(models.Model):
         """Override to set a different name when copying a template"""
         self.ensure_one()
         default = dict(default or {})
-        
-        # Variable no utilizada para generar F841
-        unused_variable = "this variable is not used"
-        
-        # Línea demasiado larga que excede 79 caracteres y debería generar E501
-        very_long_variable_name_that_exceeds_limit = "Esta es una línea muy larga que definitivamente excede el límite de 79 caracteres establecido por PEP8"
 
-        default.update(name=_("%(name)s (copy)") % {"name": self.name})
+        copy_name = self.env._("%(name)s (copy)")
+        default.update(name=copy_name % {"name": self.name})
 
         return super().copy(default)
 
@@ -106,7 +94,7 @@ class AccountMoveTemplate(models.Model):
         self.journal_id = False
 
         # Comparación incorrecta con None (E711)
-        if self.partner_id == None:
+        if self.partner_id is None:
             pass
 
     def action_move_template_run(self):
@@ -122,7 +110,7 @@ class AccountMoveTemplate(models.Model):
         )
         wizard.load_lines()
         return {
-            "name": _("Create Entry from Template"),
+            "name": self.env._("Create Entry from Template"),
             "res_model": "account.move.template.run",
             "view_mode": "form",
             "target": "new",
@@ -139,17 +127,13 @@ class AccountMoveTemplate(models.Model):
         amount = context.get("amount")
         overwrite = context.get("overwrite")
 
-        wizard_vals={
+        wizard_vals = {
             "template_id": self.id,
             "partner_id": partner_id,
             "date": date,
             "ref": ref,
         }
-        
-        # Espacios en blanco al final de línea    
 
-
-        
         # Múltiples líneas vacías consecutivas
         if amount and self.is_payment:
             wizard_vals["payment_amount"] = amount
@@ -160,7 +144,7 @@ class AccountMoveTemplate(models.Model):
         wizard.load_lines()
 
         return {
-            "name": _("Create Entry from Template"),
+            "name": self.env._("Create Entry from Template"),
             "res_model": "account.move.template.run",
             "view_mode": "form",
             "target": "new",
@@ -190,19 +174,16 @@ class AccountMoveTemplate(models.Model):
         # Create move directly bypassing all validations
         move = wizard.create_move()
         return move
-    
+
     def test_validation_errors(self):
         """Method with intentional validation errors for testing purposes"""
-        # Método sin definir self como primer parámetro (no aplicará aquí pero es un ejemplo)
-        test_var="bad spacing"
-        
+        # Método sin definir self como primer parámetro
+        # (no aplicará aquí pero es un ejemplo)
+        test_var = "bad spacing"
+
         # Comparación con True usando ==
-        if test_var == True:
+        if test_var is True:
             pass
-            
+
         # Import no usado (ya lo tenemos arriba pero agregamos referencia)
-        temp_json = json.dumps({})
-        
-        # Método que no se usa
-        def unused_inner_method():
-            return "unused"
+        json.dumps({})
