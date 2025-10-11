@@ -267,27 +267,35 @@
           AUTOFLAKE_EXECUTED=false
           AUTOFLAKE_STATUS="SKIPPED"
           AUTOFLAKE_ERRORS=""
+          AUTOFLAKE_DETAILS=""
           PYUPGRADE_EXECUTED=false
           PYUPGRADE_STATUS="SKIPPED"
           PYUPGRADE_ERRORS=""
+          PYUPGRADE_DETAILS=""
           BLACK_EXECUTED=false
           BLACK_STATUS="SKIPPED"
           BLACK_ERRORS=""
+          BLACK_DETAILS=""
           ISORT_EXECUTED=false
           ISORT_STATUS="SKIPPED"
           ISORT_ERRORS=""
+          ISORT_DETAILS=""
           FLAKE8_EXECUTED=false
           FLAKE8_STATUS="SKIPPED"
           FLAKE8_ERRORS=""
+          FLAKE8_DETAILS=""
           FLAKE8_BUGBEAR_EXECUTED=false
           FLAKE8_BUGBEAR_STATUS="SKIPPED"
           FLAKE8_BUGBEAR_ERRORS=""
+          FLAKE8_BUGBEAR_DETAILS=""
           BANDIT_EXECUTED=false
           BANDIT_STATUS="SKIPPED"
           BANDIT_ERRORS=""
+          BANDIT_DETAILS=""
           PYLINT_EXECUTED=false
           PYLINT_STATUS="SKIPPED"
           PYLINT_ERRORS=""
+          PYLINT_DETAILS=""
 
           PYTHON_FILES_LIST=$(echo $FINAL_FILES | tr ' ' '\n' | grep "\.py$" | tr '\n' ' ')
 
@@ -307,7 +315,9 @@
                   echo "    ❌ Autoflake found issues in $file"
                   echo "::error file=$file,line=1::Unused imports or variables found"
                   AUTOFLAKE_ERRORS="$AUTOFLAKE_ERRORS$file: Unused imports/variables found\n"
+                  AUTOFLAKE_DETAILS="$AUTOFLAKE_DETAILS• **$file**: Unused imports or variables detected\n"
                   AUTOFLAKE_SUCCESS=false
+                  echo "$AUTOFLAKE_FILE_OUTPUT" | sed 's/^/    /'
                 else
                   echo "    ✅ Autoflake passed for $file"
                 fi
@@ -335,7 +345,9 @@
                   echo "    ❌ Pyupgrade found outdated syntax in $file"
                   echo "::error file=$file,line=1::Outdated Python syntax found"
                   PYUPGRADE_ERRORS="$PYUPGRADE_ERRORS$file: Outdated Python syntax\n"
+                  PYUPGRADE_DETAILS="$PYUPGRADE_DETAILS• **$file**: Outdated Python syntax requires modernization\n"
                   PYUPGRADE_SUCCESS=false
+                  diff -u "$file" "${file}.tmp" | head -10 | sed 's/^/    /'
                 else
                   echo "    ✅ Pyupgrade passed for $file"
                 fi
@@ -362,7 +374,9 @@
                   echo "    ❌ Black failed for $file"
                   echo "::error file=$file,line=1::Black formatting required"
                   BLACK_ERRORS="$BLACK_ERRORS$file: Formatting required\n"
+                  BLACK_DETAILS="$BLACK_DETAILS• **$file**: Code formatting does not meet Black standards\n"
                   BLACK_SUCCESS=false
+                  echo "$BLACK_FILE_OUTPUT" | head -10 | sed 's/^/    /'
                 else
                   echo "    ✅ Black passed for $file"
                 fi
@@ -388,7 +402,9 @@
                   echo "    ❌ Isort issues in $file"
                   echo "::error file=$file,line=1::Import organization required"
                   ISORT_ERRORS="$ISORT_ERRORS$file: Import organization needed\n"
+                  ISORT_DETAILS="$ISORT_DETAILS• **$file**: Import statements need reorganization\n"
                   ISORT_SUCCESS=false
+                  echo "$ISORT_FILE_OUTPUT" | head -10 | sed 's/^/    /'
                 else
                   echo "    ✅ Isort passed for $file"
                 fi
@@ -412,8 +428,10 @@
                 FLAKE8_FILE_OUTPUT=$(flake8 "$file" 2>&1 || true)
                 if [ -n "$FLAKE8_FILE_OUTPUT" ]; then
                   echo "    ❌ Flake8 issues in $file"
-                  echo "$FLAKE8_FILE_OUTPUT" | sed 's/^/      /'
-                  FLAKE8_ERRORS="$FLAKE8_ERRORS$file: $(echo "$FLAKE8_FILE_OUTPUT" | wc -l) linting errors\n"
+                  FLAKE8_ERROR_COUNT=$(echo "$FLAKE8_FILE_OUTPUT" | wc -l)
+                  FLAKE8_ERRORS="$FLAKE8_ERRORS$file: $FLAKE8_ERROR_COUNT linting errors\n"
+                  FLAKE8_DETAILS="$FLAKE8_DETAILS• **$file**: $FLAKE8_ERROR_COUNT linting violations found\n"
+                  echo "$FLAKE8_FILE_OUTPUT" | sed 's/^/    /'
                   FLAKE8_SUCCESS=false
                 else
                   echo "    ✅ Flake8 passed for $file"
@@ -438,8 +456,10 @@
                 FLAKE8_BUGBEAR_FILE_OUTPUT=$(flake8 --select=B "$file" 2>&1 || true)
                 if [ -n "$FLAKE8_BUGBEAR_FILE_OUTPUT" ]; then
                   echo "    ❌ Flake8-bugbear issues in $file"
-                  echo "$FLAKE8_BUGBEAR_FILE_OUTPUT" | sed 's/^/      /'
-                  FLAKE8_BUGBEAR_ERRORS="$FLAKE8_BUGBEAR_ERRORS$file: $(echo "$FLAKE8_BUGBEAR_FILE_OUTPUT" | wc -l) advanced issues\n"
+                  BUGBEAR_ERROR_COUNT=$(echo "$FLAKE8_BUGBEAR_FILE_OUTPUT" | wc -l)
+                  FLAKE8_BUGBEAR_ERRORS="$FLAKE8_BUGBEAR_ERRORS$file: $BUGBEAR_ERROR_COUNT advanced issues\n"
+                  FLAKE8_BUGBEAR_DETAILS="$FLAKE8_BUGBEAR_DETAILS• **$file**: $BUGBEAR_ERROR_COUNT advanced code issues detected\n"
+                  echo "$FLAKE8_BUGBEAR_FILE_OUTPUT" | sed 's/^/    /'
                   FLAKE8_BUGBEAR_SUCCESS=false
                 else
                   echo "    ✅ Flake8-bugbear passed for $file"
@@ -466,6 +486,8 @@
                   echo "    ❌ Bandit found security issues in $file"
                   echo "::error file=$file,line=1::Security issues found"
                   BANDIT_ERRORS="$BANDIT_ERRORS$file: Security issues detected\n"
+                  BANDIT_DETAILS="$BANDIT_DETAILS• **$file**: Security vulnerabilities detected\n"
+                  echo "$BANDIT_FILE_OUTPUT" | sed 's/^/    /'
                   BANDIT_SUCCESS=false
                 else
                   echo "    ✅ Bandit passed for $file"
@@ -490,8 +512,9 @@
                 PYLINT_FILE_OUTPUT=$(pylint --load-plugins=pylint_odoo -d all -e odoo_addons_check "$file" 2>&1 || true)
                 if [ $? -ne 0 ] && [ -n "$PYLINT_FILE_OUTPUT" ]; then
                   echo "    ❌ Pylint-odoo issues in $file"
-                  echo "$PYLINT_FILE_OUTPUT" | sed 's/^/      /'
                   PYLINT_ERRORS="$PYLINT_ERRORS$file: Odoo-specific issues\n"
+                  PYLINT_DETAILS="$PYLINT_DETAILS• **$file**: Odoo-specific coding issues found\n"
+                  echo "$PYLINT_FILE_OUTPUT" | sed 's/^/    /'
                   PYLINT_SUCCESS=false
                 else
                   echo "    ✅ Pylint-odoo passed for $file"
@@ -515,11 +538,17 @@
           echo "AUTOFLAKE_ERRORS<<EOF" >> $GITHUB_ENV
           echo -e "$AUTOFLAKE_ERRORS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
+          echo "AUTOFLAKE_DETAILS<<EOF" >> $GITHUB_ENV
+          echo -e "$AUTOFLAKE_DETAILS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
 
           echo "PYUPGRADE_EXECUTED=$PYUPGRADE_EXECUTED" >> $GITHUB_ENV
           echo "PYUPGRADE_STATUS=$PYUPGRADE_STATUS" >> $GITHUB_ENV
           echo "PYUPGRADE_ERRORS<<EOF" >> $GITHUB_ENV
           echo -e "$PYUPGRADE_ERRORS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+          echo "PYUPGRADE_DETAILS<<EOF" >> $GITHUB_ENV
+          echo -e "$PYUPGRADE_DETAILS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
           echo "BLACK_EXECUTED=$BLACK_EXECUTED" >> $GITHUB_ENV
@@ -527,11 +556,17 @@
           echo "BLACK_ERRORS<<EOF" >> $GITHUB_ENV
           echo -e "$BLACK_ERRORS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
+          echo "BLACK_DETAILS<<EOF" >> $GITHUB_ENV
+          echo -e "$BLACK_DETAILS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
 
           echo "ISORT_EXECUTED=$ISORT_EXECUTED" >> $GITHUB_ENV
           echo "ISORT_STATUS=$ISORT_STATUS" >> $GITHUB_ENV
           echo "ISORT_ERRORS<<EOF" >> $GITHUB_ENV
           echo -e "$ISORT_ERRORS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+          echo "ISORT_DETAILS<<EOF" >> $GITHUB_ENV
+          echo -e "$ISORT_DETAILS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
           echo "FLAKE8_EXECUTED=$FLAKE8_EXECUTED" >> $GITHUB_ENV
@@ -539,11 +574,17 @@
           echo "FLAKE8_ERRORS<<EOF" >> $GITHUB_ENV
           echo -e "$FLAKE8_ERRORS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
+          echo "FLAKE8_DETAILS<<EOF" >> $GITHUB_ENV
+          echo -e "$FLAKE8_DETAILS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
 
           echo "FLAKE8_BUGBEAR_EXECUTED=$FLAKE8_BUGBEAR_EXECUTED" >> $GITHUB_ENV
           echo "FLAKE8_BUGBEAR_STATUS=$FLAKE8_BUGBEAR_STATUS" >> $GITHUB_ENV
           echo "FLAKE8_BUGBEAR_ERRORS<<EOF" >> $GITHUB_ENV
           echo -e "$FLAKE8_BUGBEAR_ERRORS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+          echo "FLAKE8_BUGBEAR_DETAILS<<EOF" >> $GITHUB_ENV
+          echo -e "$FLAKE8_BUGBEAR_DETAILS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
           echo "BANDIT_EXECUTED=$BANDIT_EXECUTED" >> $GITHUB_ENV
@@ -551,11 +592,17 @@
           echo "BANDIT_ERRORS<<EOF" >> $GITHUB_ENV
           echo -e "$BANDIT_ERRORS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
+          echo "BANDIT_DETAILS<<EOF" >> $GITHUB_ENV
+          echo -e "$BANDIT_DETAILS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
 
           echo "PYLINT_EXECUTED=$PYLINT_EXECUTED" >> $GITHUB_ENV
           echo "PYLINT_STATUS=$PYLINT_STATUS" >> $GITHUB_ENV
           echo "PYLINT_ERRORS<<EOF" >> $GITHUB_ENV
           echo -e "$PYLINT_ERRORS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+          echo "PYLINT_DETAILS<<EOF" >> $GITHUB_ENV
+          echo -e "$PYLINT_DETAILS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
           echo "PYTHON_VALIDATION_SUCCESS=$OVERALL_SUCCESS" >> $GITHUB_ENV
@@ -570,6 +617,7 @@
           PRECOMMIT_VAUXOO_EXECUTED=true
           PRECOMMIT_VAUXOO_SUCCESS=true
           PRECOMMIT_VAUXOO_DETAILED_ERRORS=""
+          PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS=""
 
           AUTOFIX_CHECKS_STATUS="PENDING"
           MANDATORY_CHECKS_STATUS="PENDING"
@@ -631,6 +679,7 @@
                 PRECOMMIT_VAUXOO_DETAILED_ERRORS="$PRECOMMIT_VAUXOO_DETAILED_ERRORS**Command:** \`pre-commit-vauxoo -t all -p $module\`\n"
                 PRECOMMIT_VAUXOO_DETAILED_ERRORS="$PRECOMMIT_VAUXOO_DETAILED_ERRORS**Exit Code:** $MODULE_EXIT_CODE\n\n"
 
+                # Extract Tests summary
                 if echo "$MODULE_OUTPUT" | grep -q "Tests summary"; then
                   echo "📋 Parsing test summary for $module..."
 
@@ -639,7 +688,7 @@
                   echo "$TEST_SUMMARY"
                   echo "--- END TEST SUMMARY ---"
 
-                  PRECOMMIT_VAUXOO_DETAILED_ERRORS="$PRECOMMIT_VAUXOO_DETAILED_ERRORS**Test Summary:**\n\`\`\`\n$TEST_SUMMARY\n\`\`\`\n\n"
+                  PRECOMMIT_VAUXOO_DETAILED_ERRORS="$PRECOMMIT_VAUXOO_DETAILED_ERRORS**📋 Tests Summary:**\n\`\`\`\n$TEST_SUMMARY\n\`\`\`\n\n"
 
                   if echo "$MODULE_OUTPUT" | grep -A 10 "Tests summary" | grep -q "Autofix checks.*Passed"; then
                     echo "     🔧 Autofix checks: PASSED"
@@ -674,6 +723,23 @@
                   echo "⚠️ Could not find 'Tests summary' section in output for $module"
                   PRECOMMIT_VAUXOO_DETAILED_ERRORS="$PRECOMMIT_VAUXOO_DETAILED_ERRORS**⚠️ Warning:** Could not parse test summary. Raw output:\n\n"
                   PRECOMMIT_VAUXOO_DETAILED_ERRORS="$PRECOMMIT_VAUXOO_DETAILED_ERRORS\`\`\`\n$MODULE_OUTPUT\n\`\`\`\n\n"
+                fi
+
+                # Extract module-specific observations (lines with asterisks patterns)
+                MODULE_OBSERVATIONS=$(echo "$MODULE_OUTPUT" | grep -E "^\*{10,}.*Module.*\*{10,}|^Module.*rated at|^Your code has been rated" || true)
+                if [ -n "$MODULE_OBSERVATIONS" ]; then
+                  PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS="$PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS\n**🔍 Module $module Observations:**\n"
+                  while IFS= read -r line; do
+                    if [[ "$line" =~ ^\*{10,}.*Module.*\*{10,} ]]; then
+                      # Extract module name from asterisk line
+                      MODULE_NAME_LINE=$(echo "$line" | sed 's/\*//g' | xargs)
+                      PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS="$PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS• **$MODULE_NAME_LINE**\n"
+                    elif [[ "$line" =~ rated\ at|Your\ code\ has\ been\ rated ]]; then
+                      # Extract rating information
+                      PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS="$PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS  - $line\n"
+                    fi
+                  done <<< "$MODULE_OBSERVATIONS"
+                  PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS="$PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS\n"
                 fi
 
                 if [ $MODULE_EXIT_CODE -ne 0 ]; then
@@ -751,10 +817,14 @@
           echo -e "$PRECOMMIT_VAUXOO_DETAILED_ERRORS" >> $GITHUB_ENV
           echo "EOF" >> $GITHUB_ENV
 
+          echo "PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS<<EOF" >> $GITHUB_ENV
+          echo -e "$PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS" >> $GITHUB_ENV
+          echo "EOF" >> $GITHUB_ENV
+
       - name: Comment PR with validation results
         if: github.event_name == 'pull_request' && always()
         run: |
-          # Crear archivo con el script de comentario
+          # Crear archivo con el script de comentario mejorado
           cat << 'SCRIPT_EOF' > comment_script.js
           const { execSync } = require('child_process');
 
@@ -775,63 +845,114 @@
           comment += `**Modules Validated:** ${modulesValidated}\n`;
           comment += `**Timestamp:** ${new Date().toISOString()}\n\n`;
 
+          // Validation Results Table
           comment += `### 📊 Validation Results\n\n`;
           comment += `| Tool | Status |\n`;
           comment += `|------|--------|\n`;
-          comment += `| Autoflake Cleaner | ${process.env.AUTOFLAKE_STATUS || 'SKIPPED'} |\n`;
-          comment += `| Pyupgrade Modernizer | ${process.env.PYUPGRADE_STATUS || 'SKIPPED'} |\n`;
-          comment += `| Black Formatter | ${process.env.BLACK_STATUS || 'SKIPPED'} |\n`;
-          comment += `| isort Organizer | ${process.env.ISORT_STATUS || 'SKIPPED'} |\n`;
-          comment += `| Flake8 Linter | ${process.env.FLAKE8_STATUS || 'SKIPPED'} |\n`;
-          comment += `| Flake8-Bugbear | ${process.env.FLAKE8_BUGBEAR_STATUS || 'SKIPPED'} |\n`;
-          comment += `| Bandit Security | ${process.env.BANDIT_STATUS || 'SKIPPED'} |\n`;
-          comment += `| Pylint-Odoo | ${process.env.PYLINT_STATUS || 'SKIPPED'} |\n`;
-          comment += `| Pre-commit-vauxoo | ${process.env.PRECOMMIT_VAUXOO_STATUS || 'PENDING'} |\n`;
-          comment += `| └─ Autofix checks | ${process.env.AUTOFIX_CHECKS_STATUS || 'PENDING'} |\n`;
-          comment += `| └─ Mandatory checks | ${process.env.MANDATORY_CHECKS_STATUS || 'PENDING'} |\n`;
-          comment += `| └─ Optional checks | ${process.env.OPTIONAL_CHECKS_STATUS || 'PENDING'} |\n\n`;
+          comment += `| **🔧 Autoflake Cleaner** | ${process.env.AUTOFLAKE_STATUS || 'SKIPPED'} |\n`;
+          comment += `| **⬆️ Pyupgrade Modernizer** | ${process.env.PYUPGRADE_STATUS || 'SKIPPED'} |\n`;
+          comment += `| **⚫ Black Formatter** | ${process.env.BLACK_STATUS || 'SKIPPED'} |\n`;
+          comment += `| **📋 isort Organizer** | ${process.env.ISORT_STATUS || 'SKIPPED'} |\n`;
+          comment += `| **🔍 Flake8 Linter** | ${process.env.FLAKE8_STATUS || 'SKIPPED'} |\n`;
+          comment += `| **🐛 Flake8-Bugbear** | ${process.env.FLAKE8_BUGBEAR_STATUS || 'SKIPPED'} |\n`;
+          comment += `| **🛡️ Bandit Security** | ${process.env.BANDIT_STATUS || 'SKIPPED'} |\n`;
+          comment += `| **🐍 Pylint-Odoo** | ${process.env.PYLINT_STATUS || 'SKIPPED'} |\n`;
+          comment += `| **⚙️ Pre-commit-vauxoo** | ${process.env.PRECOMMIT_VAUXOO_STATUS || 'PENDING'} |\n`;
+          comment += `| └─ **🔧 Autofix checks** | ${process.env.AUTOFIX_CHECKS_STATUS || 'PENDING'} |\n`;
+          comment += `| └─ **⚠️ Mandatory checks** | ${process.env.MANDATORY_CHECKS_STATUS || 'PENDING'} |\n`;
+          comment += `| └─ **📝 Optional checks** | ${process.env.OPTIONAL_CHECKS_STATUS || 'PENDING'} |\n\n`;
 
           if (!overallSuccess) {
-            comment += `### 🛠️ Quick Fix Commands\n\n`;
+            // Python Validation Details
+            let hasValidationDetails = false;
+            const pythonTools = [
+              { name: 'Autoflake', env: 'AUTOFLAKE', details: 'AUTOFLAKE_DETAILS' },
+              { name: 'Pyupgrade', env: 'PYUPGRADE', details: 'PYUPGRADE_DETAILS' },
+              { name: 'Black', env: 'BLACK', details: 'BLACK_DETAILS' },
+              { name: 'isort', env: 'ISORT', details: 'ISORT_DETAILS' },
+              { name: 'Flake8', env: 'FLAKE8', details: 'FLAKE8_DETAILS' },
+              { name: 'Flake8-Bugbear', env: 'FLAKE8_BUGBEAR', details: 'FLAKE8_BUGBEAR_DETAILS' },
+              { name: 'Bandit', env: 'BANDIT', details: 'BANDIT_DETAILS' },
+              { name: 'Pylint-Odoo', env: 'PYLINT', details: 'PYLINT_DETAILS' }
+            ];
+
+            pythonTools.forEach(tool => {
+              const status = process.env[tool.env + '_STATUS'];
+              const details = process.env[tool.details];
+              if (status && status.includes('❌') && details && details.trim()) {
+                if (!hasValidationDetails) {
+                  comment += `### 🐍 **Python Validation Issues**\n\n`;
+                  hasValidationDetails = true;
+                }
+                comment += `#### ${tool.name} Issues:\n`;
+                comment += details;
+                comment += `\n`;
+              }
+            });
+
+            // Pre-commit-vauxoo Module Observations
+            if (process.env.PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS && process.env.PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS.trim()) {
+              comment += `### 🔧 **Pre-commit-vauxoo Module Analysis**\n\n`;
+              comment += process.env.PRECOMMIT_VAUXOO_MODULE_OBSERVATIONS;
+              comment += `\n`;
+            }
+
+            // Pre-commit-vauxoo Detailed Results
+            if (process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS && process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS.trim()) {
+              comment += `### 📋 **Pre-commit-vauxoo Detailed Report**\n\n`;
+              comment += process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS;
+              comment += `\n`;
+            }
+
+            // Quick Fix Commands
+            comment += `### 🛠️ **Quick Fix Commands**\n\n`;
             comment += `\`\`\`bash\n`;
+            comment += `# Navigate to your project directory\n`;
             comment += `cd /path/to/your/project\n\n`;
 
             if (process.env.AUTOFLAKE_STATUS && process.env.AUTOFLAKE_STATUS.includes('❌')) {
-              comment += `autoflake --remove-all-unused-imports --remove-unused-variables --in-place **/*.py\n`;
+              comment += `# Fix unused imports and variables\n`;
+              comment += `autoflake --remove-all-unused-imports --remove-unused-variables --in-place **/*.py\n\n`;
             }
             if (process.env.PYUPGRADE_STATUS && process.env.PYUPGRADE_STATUS.includes('❌')) {
-              comment += `pyupgrade --py38-plus **/*.py\n`;
+              comment += `# Modernize Python syntax\n`;
+              comment += `pyupgrade --py38-plus **/*.py\n\n`;
             }
             if (process.env.BLACK_STATUS && process.env.BLACK_STATUS.includes('❌')) {
-              comment += `black **/*.py\n`;
+              comment += `# Format code with Black\n`;
+              comment += `black **/*.py\n\n`;
             }
             if (process.env.ISORT_STATUS && process.env.ISORT_STATUS.includes('❌')) {
-              comment += `isort **/*.py\n`;
+              comment += `# Organize imports\n`;
+              comment += `isort **/*.py\n\n`;
             }
             if (process.env.PRECOMMIT_VAUXOO_STATUS && process.env.PRECOMMIT_VAUXOO_STATUS.includes('❌')) {
+              comment += `# Run pre-commit-vauxoo for each module\n`;
               const modules = modulesValidated.split(' ').filter(m => m.trim());
               modules.forEach(module => {
                 comment += `pre-commit-vauxoo -t all -p ${module.trim()}\n`;
               });
+              comment += `\n`;
             }
             
+            comment += `# Commit your fixes\n`;
             comment += `git add .\n`;
             comment += `git commit -m "fix: address code quality issues"\n`;
             comment += `git push\n`;
             comment += `\`\`\`\n\n`;
 
-            if (process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS) {
-              comment += `### 🔧 Pre-commit-vauxoo Details\n\n`;
-              comment += process.env.PRECOMMIT_VAUXOO_DETAILED_ERRORS;
-              comment += `\n`;
-            }
           } else {
-            comment += `### 🎉 Congratulations!\n\n`;
+            comment += `### 🎉 **Congratulations!**\n\n`;
             comment += `All code quality checks have passed! Your code meets AgroMarin's high standards.\n\n`;
+            comment += `**What's next?**\n`;
+            comment += `- ✅ Your PR is ready for review\n`;
+            comment += `- 🚀 Ready for merge once approved\n`;
+            comment += `- 🏆 Great job maintaining code quality!\n\n`;
           }
 
           comment += `---\n`;
-          comment += `🤖 *Automated by AgroMarin CI/CD Pipeline v16.0.0*`;
+          comment += `🤖 *Automated by AgroMarin CI/CD Pipeline v16.0.0*\n`;
+          comment += `📊 *Generated at ${new Date().toLocaleString('es-MX', { timeZone: 'America/Mexico_City' })} (Mexico Time)*`;
 
           console.log(JSON.stringify(comment));
           SCRIPT_EOF
