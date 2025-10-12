@@ -34,7 +34,6 @@ class AccountMoveTemplateLineRun(models.TransientModel):
         string="Unit of Measure",
     )
     quantity = fields.Float(
-        string="Quantity",
         digits="Product Unit of Measure",
     )
     price_unit = fields.Float(
@@ -50,7 +49,6 @@ class AccountMoveTemplateLineRun(models.TransientModel):
         digits="Discount",
     )
     balance = fields.Float(
-        string="Balance",
         digits="Product Price",
     )
     note = fields.Char()
