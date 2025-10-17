@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <record id="view_pickingtype_filter" model="ir.ui.view">
-        <field name="name">stock.picking.tye.filter.marin</field>
+    <field name="name">stock.picking.type.filter.marin</field>
         <field name="model">stock.picking.type</field>
         <field name="inherit_id" ref="stock.view_pickingtype_filter" />
         <field name="arch" type="xml">
@@ -31,10 +31,8 @@
                 </group>
             </xpath>
             <xpath expr="//group[@name='first']/group[last()]" position="inside">
-                    <field
-                        name="require_responsible"
-                        groups="stock.group_stock_manager"
-                    />
+                <field name="require_responsible" groups="stock.group_stock_manager" />
+                <field name="enable_productivity_tracking" groups="stock.group_stock_manager" />
             </xpath>
             <xpath expr="//sheet" position="after">
                 <chatter />

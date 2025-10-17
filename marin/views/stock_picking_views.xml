@@ -29,6 +29,7 @@
                     <field name="suitable_location_dest_ids" invisible="True" />
                     <field name="suitable_location_ids" invisible="True" />
                     <field name="require_responsible" invisible="1"/>
+                    <field name="productivity_tracking_enabled" invisible="1"/>
                 </div>
             </xpath>
             <xpath expr="//button[@name='action_confirm']" position="attributes">

@@ -1,6 +1,5 @@
-from odoo import api, fields, models
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools.translate import _
 
 
 class StockPickingType(models.Model):
@@ -60,7 +59,12 @@ class StockPickingType(models.Model):
         column1="picking_type_id",
         column2="user_id",
         string="Users can validate",
-        help="Users that can validate pickings of this type of operation.",
+        help="Users that can validate pickings of this type of operation."
+    )
+
+    enable_productivity_tracking = fields.Boolean(
+        default=False,
+        help="Enable warehouse productivity tracking for this operation type."
     )
 
     require_responsible = fields.Boolean(

@@ -1,8 +1,7 @@
 import logging
 
-from odoo import api, fields, models
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError
-from odoo.tools.translate import _
 
 _logger = logging.getLogger(__name__)
 
@@ -77,6 +76,13 @@ class StockPicking(models.Model):
         related="picking_type_id.require_responsible",
         store=False,
         readonly=True,
+    )
+
+    productivity_tracking_enabled = fields.Boolean(
+        related="picking_type_id.enable_productivity_tracking",
+        store=False,
+        readonly=True,
+        help="Indicates if productivity tracking is enabled for this picking, inherited from its operation type."
     )
 
     # -------------------------------------------------------------------------
