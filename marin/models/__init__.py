@@ -41,6 +41,7 @@ from . import res_partner_category
 from . import res_partner_profile
 from . import res_partner_profile_history
 from . import res_users
+from . import res_config_settings
 from . import sale_order
 from . import sale_order_line
 from . import sale_order_template

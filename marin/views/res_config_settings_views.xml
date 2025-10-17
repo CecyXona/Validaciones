@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_warehouse_productivity_config_settings" model="ir.ui.view">
+        <field name="name">res.config.settings.warehouse.productivity.form</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="stock.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@name='operations_setting_container']" position="after">
+                <block name="warehouse_productivity_block" title="Warehouse Productivity">
+                    <setting id="warehouse_productivity_setting" string="Productivity Settings" help="Configure standard picking time and expected productivity.">
+                        <field name="picking_seconds_per_unit" widget="float" required="1" min="0.01" string="Picking Time per Unit (seconds)"/>
+                        <div class="mt16"/>
+                        <label for="expected_units_per_hour" string="Expected Units per Hour:  "/>
+                        <field name="expected_units_per_hour" readonly="1"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>
