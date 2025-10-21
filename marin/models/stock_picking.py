@@ -7,6 +7,153 @@ _logger = logging.getLogger(__name__)
 
 
 class StockPicking(models.Model):
+    handling_method = fields.Selection(
+        selection=[
+            ("none", "None"),
+            ("pallet_jack", "Pallet Jack (includes scaffold/manual)"),
+            ("forklift", "Forklift"),
+        ],
+        string="Handling Method",
+        required=False,
+        help="Handling method used for this picking: None, Pallet Jack (includes scaffold/manual), or Forklift."
+    )
+    def action_operator_checkin(self):
+        """Register operator check-in timestamp and supervisor.
+        Raises:
+            UserError: If operator or handling method is not set, or check-in already exists.
+        """
+        self.ensure_one()
+        if not self.operator_id:
+            raise UserError(_("You must assign an operator before check-in."))
+        if not self.handling_method:
+            raise UserError(_("You must select a Handling Method before check-in."))
+        if self.operator_check_in:
+            raise UserError(_("Operator check-in already registered."))
+        self.operator_check_in = fields.Datetime.now()
+        self.supervisor_id = self.env.user.id
+        return True
+
+    def action_operator_checkout(self):
+        """Register operator check-out timestamp and trigger productivity calculations.
+        Raises:
+            UserError: If check-in is not set, or check-out already exists.
+        """
+        self.ensure_one()
+        if not self.operator_check_in:
+            raise UserError(_("Operator check-in must be registered before check-out."))
+        if self.operator_check_out:
+            raise UserError(_("Operator check-out already registered."))
+        # Register check-out timestamp
+        self.operator_check_out = fields.Datetime.now()
+
+        # If all move_line_ids.qty_done are zero, copy planned quantities for immediate result
+        for move in self.move_ids:
+            if not move.move_line_ids:
+                continue
+            lines = move.move_line_ids.filtered(lambda l: l.state not in ["cancel"])
+            any_done = any([bool(l.qty_done) and float(l.qty_done) > 0 for l in lines])
+            if not any_done:
+                total_lines = len(lines)
+                if total_lines == 0:
+                    continue
+                try:
+                    planned_total = float(move.product_uom_qty or 0.0)
+                except Exception:
+                    planned_total = 0.0
+                if planned_total <= 0:
+                    planned_total = 0.0
+                per_line = planned_total / total_lines if total_lines else 0.0
+                for ln in lines:
+                    if not ln.qty_done:
+                        try:
+                            ln.write({"qty_done": per_line})
+                        except Exception:
+                            ln.qty_done = per_line
+
+        # Recompute and write to DB
+        self._compute_products_picked_count()
+        self._compute_productivity_metrics()
+        self._compute_operator_duration()
+        return True
+    # ------------------------------------------------------------
+    # COMPUTED METHODS & CONSTRAINTS
+    # ------------------------------------------------------------
+
+    @api.depends('operator_check_in', 'operator_check_out')
+    def _compute_operator_duration(self):
+        for rec in self:
+            if rec.operator_check_in and rec.operator_check_out:
+                duration = (rec.operator_check_out - rec.operator_check_in).total_seconds() / 3600.0
+                rec.operator_duration = max(duration, 0)
+            else:
+                rec.operator_duration = 0.0
+
+    @api.depends('move_ids.product_uom_qty')
+    def _compute_products_to_pick_count(self):
+        for rec in self:
+            moves = rec.move_ids.filtered(lambda m: m.state not in ['cancel', 'done'])
+            rec.products_to_pick_count = sum(moves.mapped('product_uom_qty'))
+
+    @api.depends('move_line_ids.qty_done')
+    def _compute_products_picked_count(self):
+            for rec in self:
+                lines = rec.move_line_ids.filtered(lambda l: l.state not in ['cancel'])
+                qtys = lines.mapped('qty_done')
+                rec.products_picked_count = sum(qtys)
+
+    @api.depends('products_to_pick_count', 'products_picked_count', 'operator_duration', 'operator_check_out', 'operator_check_in', 'picking_type_id.enable_productivity_tracking')
+    def _compute_productivity_metrics(self):
+        param = self.env['ir.config_parameter'].sudo().get_param('warehouse.theoretical_seconds_per_unit')
+        try:
+            theoretical_seconds_per_unit = float(param) if param else 60.0
+        except Exception:
+            theoretical_seconds_per_unit = 60.0
+        # Asegura que el mínimo por producto sea 60 segundos
+        if theoretical_seconds_per_unit < 60.0:
+            theoretical_seconds_per_unit = 60.0
+        for rec in self:
+            rec.theoretical_time_seconds = rec.products_to_pick_count * theoretical_seconds_per_unit
+            # Calcula productividad teórica y real en productos por hora
+            theoretical_productivity_per_hour = (rec.products_to_pick_count / rec.theoretical_time_seconds * 3600) if rec.theoretical_time_seconds else 0.0
+            real_productivity_per_hour = (rec.products_picked_count / rec.operator_duration) if rec.operator_duration else 0.0
+            rec.theoretical_productivity = theoretical_productivity_per_hour
+            rec.real_productivity = real_productivity_per_hour
+            rec.productivity_percentage = (real_productivity_per_hour / theoretical_productivity_per_hour * 100) if theoretical_productivity_per_hour else 0.0
+            pct = rec.productivity_percentage
+            if pct >= 120:
+                rec.efficiency_rating = 'excellent'
+            elif pct >= 100:
+                rec.efficiency_rating = 'good'
+            elif pct >= 80:
+                rec.efficiency_rating = 'average'
+            else:
+                rec.efficiency_rating = 'poor'
+
+    @api.depends('picking_type_id.enable_productivity_tracking')
+    def _compute_productivity_tracking_enabled(self):
+        for rec in self:
+            rec.productivity_tracking_enabled = bool(rec.picking_type_id.enable_productivity_tracking)
+
+    @api.constrains('operator_check_in', 'operator_check_out')
+    def _check_checkout_after_checkin(self):
+        for rec in self:
+            if rec.operator_check_out and rec.operator_check_in and rec.operator_check_out < rec.operator_check_in:
+                raise UserError(_('Operator check-out cannot be before check-in.'))
+
+    def write(self, vals):
+        if 'operator_check_out' in vals and not (vals.get('operator_check_in') or self.operator_check_in):
+            raise UserError(_("Cannot set check-out without check-in."))
+        # Prevent changing operator_id or handling_method after check-in
+        if ("operator_id" in vals or "handling_method" in vals):
+            for rec in self:
+                if rec.operator_check_in:
+                    raise UserError("You cannot modify Operator or Handling Method after check-in.")
+        return super().write(vals)
+
+    def create(self, vals):
+        if 'operator_check_out' in vals and not vals.get('operator_check_in'):
+            raise UserError(_('Cannot set check-out without check-in.'))
+        return super().create(vals)
     """Inherit StockPicking"""
 
     _inherit = "stock.picking"
@@ -78,6 +225,92 @@ class StockPicking(models.Model):
         readonly=True,
     )
 
+    # Productivity Tracking Fields
+    operator_id = fields.Many2one(
+        comodel_name="hr.employee",
+        string="Operator",
+        domain="[('department_id.name', '=', 'Operations')]",
+        help="Operator assigned to this picking."
+    )
+    supervisor_id = fields.Many2one(
+        comodel_name="res.users",
+        string="Supervisor",
+        help="Supervisor who authorized or validated the picking."
+    )
+    operator_check_in = fields.Datetime(
+        string="Operator Check-In",
+        readonly=True,
+        copy=False,
+        help="Timestamp when operator started the picking."
+    )
+    operator_check_out = fields.Datetime(
+        string="Operator Check-Out",
+        readonly=True,
+        copy=False,
+        help="Timestamp when operator finished the picking."
+    )
+    operator_duration = fields.Float(
+        string="Operator Duration (hours)",
+        compute="_compute_operator_duration",
+        store=True,
+        readonly=True,
+        help="Duration in hours between check-in and check-out."
+    )
+    products_to_pick_count = fields.Float(
+        string="Products to Pick",
+        compute="_compute_products_to_pick_count",
+        store=True,
+        readonly=True,
+        help="Total products to pick (reserved quantity)."
+    )
+    products_picked_count = fields.Float(
+        string="Products Picked",
+        compute="_compute_products_picked_count",
+        store=True,
+        readonly=True,
+        help="Total products picked (done quantity)."
+    )
+    theoretical_time_seconds = fields.Float(
+        string="Theoretical Time (sec)",
+        compute="_compute_productivity_metrics",
+        store=True,
+        readonly=True,
+        help="Theoretical time in seconds to complete picking."
+    )
+    theoretical_productivity = fields.Float(
+        string="Theoretical Productivity",
+        compute="_compute_productivity_metrics",
+        store=True,
+        readonly=True,
+        help="Theoretical productivity (units/sec or preferred unit)."
+    )
+    real_productivity = fields.Float(
+        string="Real Productivity",
+        compute="_compute_productivity_metrics",
+        store=True,
+        readonly=True,
+        help="Real productivity (units/hour or preferred unit)."
+    )
+    productivity_percentage = fields.Float(
+        string="Productivity %",
+        compute="_compute_productivity_metrics",
+        store=True,
+        readonly=True,
+        help="Productivity percentage (real/theoretical * 100)."
+    )
+    efficiency_rating = fields.Selection(
+        selection=[
+            ("excellent", "Excellent (≥120%)"),
+            ("good", "Good (100-119%)"),
+            ("average", "Average (80-99%)"),
+            ("poor", "Poor (<80%)"),
+        ],
+            string="Efficiency Rating",
+            compute="_compute_productivity_metrics",
+            store=True,
+            readonly=True,
+            help="Efficiency rating based on productivity percentage.",
+        )
     productivity_tracking_enabled = fields.Boolean(
         related="picking_type_id.enable_productivity_tracking",
         store=False,

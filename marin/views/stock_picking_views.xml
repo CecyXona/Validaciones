@@ -6,6 +6,11 @@
         <field name="model">stock.picking</field>
         <field name="inherit_id" ref="stock.vpicktree" />
         <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <field name="operator_id" groups="stock.group_stock_manager"/>
+                <field name="productivity_percentage" readonly="1" decoration-success="productivity_percentage &gt;= 100" decoration-warning="productivity_percentage &gt;= 80 and productivity_percentage &lt; 100" decoration-danger="productivity_percentage &lt; 80"/>
+                <field name="efficiency_rating" readonly="1" decoration-success="efficiency_rating == 'excellent'" decoration-warning="efficiency_rating == 'average'" decoration-danger="efficiency_rating == 'poor'"/>
+            </xpath>
             <xpath expr="//button[@name='action_assign']" position="after">
                 <button name="action_view_moves" string="View Moves" type="object"  />
             </xpath>
@@ -36,7 +41,7 @@
                 <attribute name="invisible">not show_mark_as_todo</attribute>
             </xpath>
             <xpath expr="//button[@name='button_validate']" position="attributes">
-                <attribute name="invisible">not show_validate</attribute>
+                <attribute name="invisible">(picking_type_id.code == 'outgoing' and (not show_validate or not operator_check_out)) or (picking_type_id.code != 'outgoing' and not show_validate) or (productivity_tracking_enabled and not operator_check_out)</attribute>
             </xpath>
             <xpath expr="//button[@name='button_validate'][2]" position="attributes">
                 <attribute name="invisible">1</attribute>
@@ -80,7 +85,37 @@
             <xpath expr="//field[@name='owner_id']" position="attributes">
                 <attribute name="readonly">state != 'draft'</attribute>
             </xpath>
-            <xpath expr="//field[@name='user_id']" position="replace" />
+            <xpath expr="//header/button[1]" position="before">
+                <button name="action_operator_checkin" string="Check-In" type="object" class="btn-primary" invisible="operator_check_in or not productivity_tracking_enabled or state not in ('confirmed','assigned') or show_mark_as_todo or not id" groups="stock.group_stock_manager"/>
+                <button name="action_operator_checkout" string="Check-Out" type="object" class="btn-success oe_highlight" invisible="not operator_check_in or operator_check_out or not productivity_tracking_enabled or state not in ('assigned','confirmed')" groups="stock.group_stock_manager"/>
+            </xpath>
+            <xpath expr="//page[@name='operations']" position="after">
+            <field name="move_line_ids">
+                <list editable="bottom">
+                    <field name="product_id"/>
+                    <field name="qty_done" string="Moved Quantity"/>
+                    <field name="lot_id"/>
+                    <field name="location_id"/>
+                    <field name="location_dest_id"/>
+                </list>
+            </field>
+                <page string="Productivity Tracking" invisible="productivity_tracking_enabled == False">
+                    <group string="Operator Assignment">
+                        <field name="operator_id" groups="stock.group_stock_manager" readonly="operator_check_in"/>
+                        <field name="handling_method" groups="stock.group_stock_manager" readonly="operator_check_in"/>
+                        <field name="supervisor_id" readonly="1" groups="stock.group_stock_manager"/>
+                    </group>
+                    <group string="Productivity Metrics" col="2">
+                        <field name="operator_check_in" readonly="1" decoration-success="operator_check_in and not operator_check_out"/>
+                        <field name="products_to_pick_count" readonly="1"/>
+                        <field name="products_picked_count" readonly="1"/>
+                        <field name="operator_check_out" readonly="1" decoration-success="operator_check_out"/>
+                        <field name="theoretical_productivity" readonly="1"/>
+                        <field name="productivity_percentage" readonly="1" decoration-success="productivity_percentage &gt;= 100" decoration-warning="productivity_percentage &gt;= 80 and productivity_percentage &lt; 100" decoration-danger="productivity_percentage &lt; 80"/>
+                        <field name="efficiency_rating" readonly="1" decoration-success="efficiency_rating == 'excellent'" decoration-warning="efficiency_rating == 'average'" decoration-danger="efficiency_rating == 'poor'"/>
+                    </group>
+                </page>
+            </xpath>
             <xpath expr="//field[@name='backorder_id']" position="before">
                 <field name="user_id"
                     widget="many2one_avatar_user"
@@ -130,11 +165,11 @@
             </xpath>
             <xpath expr="//page[@name='operations']/field[@name='move_ids_without_package']/list/field[@name='lot_ids']" position="attributes">
                 <attribute name="readonly">1</attribute>
+            </xpath>
             <xpath expr="//page[@name='operations']/field[@name='move_ids_without_package']/list/field[@name='quantity']" position="replace">
                 <field name="quantity" string="Quantity" readonly="1"
                     column_invisible="parent.state=='draft'"
                     decoration-danger="product_uom_qty and quantity > product_uom_qty and parent.state not in ['done', 'cancel']"/>
-            </xpath>
             </xpath>
         </field>
     </record>
